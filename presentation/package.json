@@ -1,0 +1,13 @@
+{
+  "name": "tms-presentation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Traffic Management System (TMS) Presentation Deck Generator",
+  "main": "build_deck.js",
+  "scripts": {
+    "build": "node build_deck.js"
+  },
+  "dependencies": {
+    "pptxgenjs": "^3.12.0"
+  }
+}
