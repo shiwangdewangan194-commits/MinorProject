@@ -52,6 +52,9 @@ async function migrate() {
       port: env.DB_PORT,
       user: env.DB_USER,
       password: env.DB_PASSWORD,
+      ssl: env.DB_SSL ? {
+        rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED,
+      } : undefined,
       multipleStatements: true,
       // Match the application pool (config/db.js): timestamps are written/read as UTC.
       timezone: '+00:00',
