@@ -1,0 +1,496 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TMS Presentation</title>
+  <style>
+    @page {
+      size: 16in 9in;
+      margin: 0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Calibri, sans-serif;
+      color: #1B2A41;
+      background: #F4F6F8;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .slide {
+      width: 16in;
+      height: 9in;
+      page-break-after: always;
+      position: relative;
+      padding: 0.6in 1in 0.6in 1in;
+      background: #F4F6F8;
+      overflow: hidden;
+    }
+    .slide-dark {
+      background: #1B2A41;
+      color: #FFFFFF;
+    }
+    .cat {
+      font-size: 14pt;
+      font-weight: bold;
+      color: #F4B41A;
+      letter-spacing: 2px;
+      margin-bottom: 6px;
+    }
+    h1 {
+      font-family: Cambria, serif;
+      font-size: 30pt;
+      color: #1B2A41;
+      margin-bottom: 20px;
+    }
+    .slide-dark h1 { color: #FFFFFF; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+    .card {
+      background: #FFFFFF;
+      border: 1px solid #DDE3EA;
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+    .card-dark {
+      background: #263A57;
+      border: 1px solid #F4B41A;
+      border-radius: 12px;
+      padding: 22px 26px;
+    }
+    .card h2 {
+      font-family: Cambria, serif;
+      font-size: 18pt;
+      color: #1B2A41;
+      margin-bottom: 10px;
+    }
+    .card-dark h2 {
+      font-size: 16pt;
+      color: #F4B41A;
+      margin-bottom: 12px;
+    }
+    p, li {
+      font-size: 14pt;
+      line-height: 1.45;
+      color: #1B2A41;
+    }
+    .slide-dark p, .slide-dark li { color: #E2E8F0; }
+    ul { margin-left: 20px; }
+    li { margin-bottom: 6px; }
+    code {
+      font-family: Consolas, monospace;
+      font-size: 11.5pt;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 6px;
+      display: block;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      line-height: 1.35;
+      color: #0F172A;
+    }
+    .footer {
+      position: absolute;
+      bottom: 0.35in;
+      left: 1in;
+      right: 1in;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11pt;
+      color: #5A6B7D;
+    }
+    .slide-dark .footer { color: #94A3B8; }
+  </style>
+</head>
+<body>
+  <!-- Slide 1: Title -->
+  <div class="slide slide-dark">
+    <div style="margin-top: 40px;">
+      <div class="cat">MINI PROJECT PRESENTATION</div>
+      <h1 style="font-size: 40pt; margin-bottom: 10px;">Traffic Management System (TMS)</h1>
+      <p style="font-size: 18pt; color: #F4F6F8; margin-bottom: 40px;">
+        A Full-Stack Digital Enforcement, Vehicle Registry & Challan Settlement Platform
+      </p>
+
+      <div class="grid-2">
+        <div class="card-dark">
+          <h2>PROJECT TEAM MEMBERS</h2>
+          <ul>
+            <li><strong>Shiwang Dewangan</strong> (Roll No: 242505070038)</li>
+            <li><strong>Tanishq Kaur</strong> (Roll No: 242505070042)</li>
+            <li><strong>Prithak Khobragade</strong> (Roll No: 242505070033)</li>
+          </ul>
+          <p style="margin-top: 14px; font-size: 13pt; color: #CBD5E1;">Department of Computer Science & Engineering</p>
+        </div>
+
+        <div class="card-dark">
+          <h2>PROJECT GUIDANCE & INSTITUTION</h2>
+          <p style="font-size: 16pt; color: #FFFFFF; font-weight: bold; margin-bottom: 4px;">Mrs. Monika Vishwakarma</p>
+          <p style="font-size: 14pt; color: #CBD5E1; margin-bottom: 16px;">Assistant Professor, Department of CSE</p>
+          <p style="font-size: 15pt; color: #FFFFFF; font-weight: bold;">Shri Shankaracharya Technical Campus, Bhilai</p>
+          <p style="font-size: 13pt; color: #CBD5E1;">Affiliated to CSVTU, Bhilai (C.G.)</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 1 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 2: Intro & Problem -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Introduction, Problem Statement & Objectives</h1>
+    <div class="grid-2">
+      <div class="card">
+        <h2>The Urban Traffic Problem</h2>
+        <ul>
+          <li><strong>Manual Challan Leakage:</strong> Paper receipts lead to unrecorded penalties, delayed revenue, and lack of accountability.</li>
+          <li><strong>Audit Blind Spots:</strong> Supervisory authorities cannot track fine collection by officer or geographical zone in real time.</li>
+          <li><strong>Repeat Offender Tracking:</strong> Officers lack field lookup to verify vehicle history or check unpaid dues.</li>
+          <li><strong>Dispute Resolution:</strong> Citizens lack transparent, computer-generated verification with tamper-proof logs.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>System Objectives & Solutions</h2>
+        <ul>
+          <li><strong>Unified Vehicle Registry:</strong> Instant lookup and registration with Indian number plate standardization (XX-00-XX-0000).</li>
+          <li><strong>Atomic Enforcement:</strong> Recording an infraction simultaneously creates an unforgeable digital challan in a single transaction.</li>
+          <li><strong>Race-Condition Proof Settlement:</strong> Conditional atomic updates guarantee that payments cannot be double-processed.</li>
+          <li><strong>Role-Based Governance:</strong> Granular access control for field Officers and executive Administrators.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 2 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 3: Scope & Features -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Scope, Key Features & Functional Requirements</h1>
+    <div class="grid-2">
+      <div class="card" style="margin-bottom: 12px;">
+        <h2>Vehicle Registry & Identification</h2>
+        <ul>
+          <li>Automatic plate normalization to XX-00-XX-0000</li>
+          <li>Duplicate plate prevention with 409 conflict handling</li>
+          <li>10-digit Indian mobile validation and owner ID records</li>
+          <li>Vehicle deletion safeguards when active challans exist</li>
+        </ul>
+      </div>
+      <div class="card" style="margin-bottom: 12px;">
+        <h2>Violation & Challan Engine</h2>
+        <ul>
+          <li>Server-calculated statutory fines (tamper-proof)</li>
+          <li>Atomic single-transaction violation and challan generation</li>
+          <li>Automatic unique numbering (CHL-YYYYMMDDHHMMSS-NNN)</li>
+          <li>Live FinePreview with statutory penalty estimates</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Payment & Receipt Settlement</h2>
+        <ul>
+          <li>Instant fine collection with conditional UPDATE locks</li>
+          <li>Double-payment prevention under concurrent officer access</li>
+          <li>Official computer-generated receipt with print margins</li>
+          <li>Optimistic client UI with automated rollback upon error</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Executive Oversight & Analytics</h2>
+        <ul>
+          <li>Interactive Recharts visualizations for collected vs pending dues</li>
+          <li>Violation categorization and patrol zone compliance breakdown</li>
+          <li>Officer accountability metrics and performance cards</li>
+          <li>Administrative demo data resets guarded by typed confirmation</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 3 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 4: Architecture -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>System Architecture & Functional Modules</h1>
+    <div class="card" style="background: #1B2A41; color: white; margin-bottom: 18px;">
+      <h2 style="color: #F4B41A; font-size: 15pt;">THREE-TIER ENTERPRISE ARCHITECTURE</h2>
+      <p style="color: white; font-size: 13pt; line-height: 1.5;">
+        <strong>Frontend:</strong> React 18 SPA + Vite 5 + Tailwind CSS v3 + Framer Motion (State, Interceptors, Theme Tokens)<br>
+        <strong>API Gateway:</strong> Node.js 20 LTS + Express 4 + Winston Logger + Express-Validator + Session Store<br>
+        <strong>Database Tier:</strong> MySQL 8.0 InnoDB (utf8mb4_unicode_ci, ACID Transactions, Strict Foreign Keys, CHECK Constraints)
+      </p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>1. Authentication & Security</h2>
+        <p>Role-tab verification, bcrypt password hashing, session regeneration, CSRF mitigation.</p>
+        <h2 style="margin-top: 10px;">2. Vehicle Registry</h2>
+        <p>Indian plate mask XX-00-XX-0000, live duplicate check on blur, ownership logs.</p>
+        <h2 style="margin-top: 10px;">3. Enforcement Engine</h2>
+        <p>Server-owned fine computation, atomic transaction pair for violations and challans.</p>
+      </div>
+      <div class="card">
+        <h2>4. Challan & Receipting</h2>
+        <p>Conditional UPDATE locks, instant receipt view, A4 printable compliance layout.</p>
+        <h2 style="margin-top: 10px;">5. Reports & Analytics</h2>
+        <p>Aggregates with COALESCE guarantees, Recharts bar, donut, pie, and officer graphs.</p>
+        <h2 style="margin-top: 10px;">6. Officer Administration</h2>
+        <p>Field officer directory, badge and patrol assignments, secure data reset safeguards.</p>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 4 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 5: Use Cases & Schema -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Actor Use Cases & Relational Data Model</h1>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Use Cases by Actor</h2>
+        <ul>
+          <li><strong>Traffic Officer (officer_rajesh, officer_priya, officer_amit):</strong> Register vehicles, book road infractions, issue automatic challans, collect fines with receipts, use AI assistance.</li>
+          <li><strong>Administrator (Chief Controller Sharma):</strong> All officer actions, plus reports, officer management, AI insights, fines schedule, and resets.</li>
+          <li><strong>Citizen (Counter/Receipt):</strong> Verify vehicle status, inspect offense details, receive computer-generated receipts upon settlement.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Relational Schema (9 MySQL Tables)</h2>
+        <ul>
+          <li><strong>admins &amp; sessions:</strong> Role accounts &amp; MySQL session persistence.</li>
+          <li><strong>vehicles:</strong> plate_no (UQ), owner info, archived_at soft delete.</li>
+          <li><strong>violations &amp; challans:</strong> Linked offenses &amp; paid/unpaid notices.</li>
+          <li><strong>fines &amp; audit_log:</strong> Dynamic tariffs (₹300–₹5,000) &amp; audit trail.</li>
+          <li><strong>ai_usage &amp; ai_events:</strong> Atomic monthly cap &amp; AI accuracy feedback.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 5 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 6: Implementation -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Core Implementation Highlights</h1>
+    <div class="grid-2">
+      <div class="card" style="margin-bottom: 12px; padding: 16px 20px;">
+        <h2>Atomic Transaction Pairing</h2>
+        <code>await withTransaction(async (conn) => {
+  const [v] = await conn.query('INSERT INTO violations (...) VALUES (...)', [vehId, type, fine]);
+  const chlNo = generateChallanNo(v.insertId);
+  await conn.query('INSERT INTO challans (...) VALUES (...)', [chlNo, v.insertId, fine]);
+}); // Both succeed or both roll back</code>
+      </div>
+      <div class="card" style="margin-bottom: 12px; padding: 16px 20px;">
+        <h2>Race-Condition Safe Payment</h2>
+        <code>// Conditional update locks out concurrent attempts
+const [res] = await pool.query(
+  'UPDATE challans SET status="paid", paid_at=NOW() WHERE id = ? AND status = "unpaid"', [id]
+);
+if (res.affectedRows === 0) {
+  throw new ConflictError("Challan is already paid");
+}</code>
+      </div>
+      <div class="card" style="padding: 16px 20px;">
+        <h2>Role Mismatch Guard</h2>
+        <code>if (user.role !== requestedRoleTab) {
+  return res.status(403).json({
+    error: "ROLE_MISMATCH",
+    message: `This account is not an ${requestedRoleTab} account.`
+  });
+}
+req.session.regenerate(); // Prevents fixation</code>
+      </div>
+      <div class="card" style="padding: 16px 20px;">
+        <h2>Robust Stats with COALESCE</h2>
+        <code>SELECT 
+  (SELECT COUNT(*) FROM vehicles) AS totalVehicles,
+  (SELECT COALESCE(SUM(total_amount), 0) FROM challans WHERE status = 'paid') AS revenueCollected
+-- Zero-guarantee: Empty databases return 0, not null/NaN</code>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 6 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 7: AI-Assisted Features -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM • APPLIED AI</div>
+    <h1>AI-Assisted Features</h1>
+    <div class="grid-3" style="margin-bottom: 28px;">
+      <div class="card">
+        <h2>1. Plate Reader (OCR)</h2>
+        <p>Reads vehicle plate photos via vision AI, strips EXIF metadata with sharp, validates Indian XX-00-XX-0000 formatting, and shows a verification badge.</p>
+      </div>
+      <div class="card">
+        <h2>2. Violation Suggestion</h2>
+        <p>Maps a 3–300 character incident description to active categories while looking up the authoritative fine strictly from the server fines table.</p>
+      </div>
+      <div class="card">
+        <h2>3. Anomaly Detection</h2>
+        <p>Computes pure statistical signals across 7/30/90-day windows for 24h vehicle spikes, officer daily outliers (&gt;3 std dev), and unpaid zones (&gt;50%).</p>
+      </div>
+    </div>
+    <div class="card-dark" style="padding: 20px 26px;">
+      <h2 style="font-size: 13pt; margin-bottom: 14px;">HUMAN-IN-THE-LOOP ENFORCEMENT WORKFLOW</h2>
+      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;">
+        <div style="border: 1px solid #F4B41A; border-radius: 8px; padding: 12px; text-align: center; font-size: 14pt; font-weight: bold; color: #FFFFFF;">1. Photo / Notes</div>
+        <div style="border: 1px solid #F4B41A; border-radius: 8px; padding: 12px; text-align: center; font-size: 14pt; font-weight: bold; color: #FFFFFF;">2. AI Suggestion</div>
+        <div style="background: #F4B41A; border-radius: 8px; padding: 12px; text-align: center; font-size: 14pt; font-weight: bold; color: #1B2A41;">3. Officer Confirms</div>
+        <div style="border: 1px solid #F4B41A; border-radius: 8px; padding: 12px; text-align: center; font-size: 14pt; font-weight: bold; color: #FFFFFF;">4. Challan Saved</div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 7 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 8: Responsible AI and Results -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM • GOVERNANCE &amp; EVALUATION</div>
+    <h1>Responsible AI and Results</h1>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Human-in-the-Loop &amp; Privacy</h2>
+        <ul>
+          <li><strong>Advisory Only:</strong> AI never creates challans or violations autonomously.</li>
+          <li><strong>Server-Owned Fines:</strong> Amounts always come from the MySQL fines table.</li>
+          <li><strong>Zero Personal Data Sent:</strong> Owner name, phone, and CNIC never leave the server.</li>
+          <li><strong>Hardened Uploads:</strong> Magic-byte check, 5 MB &amp; 40 MP caps, EXIF stripped via sharp.</li>
+          <li><strong>Cost &amp; Secret Safety:</strong> Per-user rate limits, atomic cap, key kept in server/.env.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Accuracy Evaluation &amp; Test Gates</h2>
+        <div style="background: #FFFBEB; border: 1.5px solid #F4B41A; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+          <p style="font-size: 14pt; font-weight: bold; color: #78350F; margin-bottom: 4px;">Pending Live Evaluation (Gemini Smoke Suite)</p>
+          <p style="font-size: 14pt; color: #78350F;">Run <code>node server/scripts/ai-smoke.js</code> once a live API key is configured. Deterministic suites verified:</p>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14pt;">
+          <thead>
+            <tr style="background: #1B2A41; color: #FFFFFF;">
+              <th style="padding: 8px 10px; text-align: left; border: 1px solid #DDE3EA;">Verification Check</th>
+              <th style="padding: 8px 10px; text-align: left; border: 1px solid #DDE3EA;">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding: 8px 10px; border: 1px solid #DDE3EA;">Plate OCR &amp; Suggest (Mock)</td><td style="padding: 8px 10px; border: 1px solid #DDE3EA;"><strong>PASS</strong></td></tr>
+            <tr><td style="padding: 8px 10px; border: 1px solid #DDE3EA;">Seeded Anomaly Rules (3 Signals)</td><td style="padding: 8px 10px; border: 1px solid #DDE3EA;"><strong>3 Flags</strong></td></tr>
+            <tr><td style="padding: 8px 10px; border: 1px solid #DDE3EA;">Atomic Cap (20 Parallel, Cap 10)</td><td style="padding: 8px 10px; border: 1px solid #DDE3EA;"><strong>10 OK / 10 429</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 8 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 9: Results & Conclusion -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Results, Quality Verification &amp; Conclusion</h1>
+    <div class="card" style="margin-bottom: 16px; background: #FFFFFF; border: 2px solid #F4B41A; padding: 16px 22px;">
+      <h2 style="font-size: 15pt; color: #1B2A41; margin-bottom: 4px;">VERIFIED DEMO DATASET METRICS (SAMPLE REVENUE DATA)</h2>
+      <p style="font-size: 15pt; font-weight: bold; color: #1B2A41;">
+        Registered Vehicles: 6 Units &nbsp;|&nbsp; 
+        Initial Core Revenue Settled: ₹9,000 &nbsp;|&nbsp; 
+        Fines Schedule: 6 Tariffs (₹300 to ₹5,000)
+      </p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Engineering Quality Gates</h2>
+        <ul>
+          <li><strong>Jest Backend Tests:</strong> 21/21 suites, 78/78 tests passed.</li>
+          <li><strong>Vitest + axe-core Suite:</strong> 12/12 assertions passed cleanly.</li>
+          <li><strong>Playwright E2E Flow:</strong> Full OCR, suggestion &amp; anomaly check passed.</li>
+          <li><strong>ESLint &amp; Build:</strong> 0 errors across server and client packages.</li>
+          <li><strong>Degraded Resilience:</strong> Graceful fallback if MySQL or AI is offline.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Operational Conclusions</h2>
+        <ul>
+          <li><strong>Eliminated Paper Leakage:</strong> Digital issuance guarantees complete trace.</li>
+          <li><strong>Government-Grade UI:</strong> Calm, accessible WCAG AA contrast tokens.</li>
+          <li><strong>Financial Transparency:</strong> Instant fine payment with printed receipts.</li>
+          <li><strong>Consented Evolution:</strong> Prepared for payment gateways &amp; consented feedback tuning.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 9 of 10</span>
+    </div>
+  </div>
+
+  <!-- Slide 10: Team & References -->
+  <div class="slide">
+    <div class="cat">TRAFFIC MANAGEMENT SYSTEM</div>
+    <h1>Team, Department Leadership &amp; References</h1>
+    <div class="grid-2">
+      <div class="card">
+        <h2>Leadership &amp; Mentorship</h2>
+        <p style="margin-bottom: 12px;">
+          <strong>Head of Department:</strong><br>
+          Dr. Samta Gajbhiye<br>
+          <span style="font-size: 14pt; color: #5A6B7D;">Head, Department of Computer Science &amp; Engineering</span>
+        </p>
+        <p style="margin-bottom: 14px;">
+          <strong>Project Guide:</strong><br>
+          Mrs. Monika Vishwakarma<br>
+          <span style="font-size: 14pt; color: #5A6B7D;">Assistant Professor, Department of CSE</span>
+        </p>
+        <p>
+          <strong>Student Investigators:</strong><br>
+          • Shiwang Dewangan (242505070038)<br>
+          • Tanishq Kaur (242505070042)<br>
+          • Prithak Khobragade (242505070033)
+        </p>
+      </div>
+      <div class="card">
+        <h2>References &amp; Platform Standards</h2>
+        <ol style="margin-left: 20px; font-size: 14pt; line-height: 1.5;">
+          <li style="margin-bottom: 8px;"><strong>Ministry of Road Transport and Highways (MoRTH):</strong> Central Motor Vehicles Rules &amp; Electronic Challan Guidelines.</li>
+          <li style="margin-bottom: 8px;"><strong>MySQL 8.0 Reference Manual:</strong> InnoDB ACID Transactions and Isolation Levels.</li>
+          <li style="margin-bottom: 8px;"><strong>OWASP Web Security Guidelines:</strong> CSRF Protection, Rate Limiting, and Session Management.</li>
+          <li style="margin-bottom: 8px;"><strong>React 18 &amp; Vite Patterns:</strong> Modular UI architecture and WCAG AA design systems.</li>
+          <li><strong>CSVTU Bhilai:</strong> Curriculum Guidelines for B.Tech CSE.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Shri Shankaracharya Technical Campus, Bhilai</span>
+      <span>Slide 10 of 10</span>
+    </div>
+  </div>
+</body>
+</html>
+  

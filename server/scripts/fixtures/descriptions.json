@@ -1,0 +1,52 @@
+[
+  {
+    "case": "helmet-1",
+    "description": "Two-wheeler rider travelling without a helmet on MG Road",
+    "expectedType": "No Helmet"
+  },
+  {
+    "case": "seatbelt-1",
+    "description": "Car driver observed without a fastened seatbelt at toll plaza",
+    "expectedType": "No Seatbelt"
+  },
+  {
+    "case": "signal-1",
+    "description": "Auto rickshaw crossed the intersection while the traffic light was red",
+    "expectedType": "Signal Jump"
+  },
+  {
+    "case": "speed-1",
+    "description": "Sedan clocked at 98 km/h in a 50 km/h urban speed zone",
+    "expectedType": "Over Speeding"
+  },
+  {
+    "case": "parking-1",
+    "description": "Delivery van parked directly in front of hospital emergency gate in no-parking zone",
+    "expectedType": "Wrong Parking"
+  },
+  {
+    "case": "drunk-1",
+    "description": "Driver failed breathalyzer test with high alcohol reading during night check",
+    "expectedType": "Drunk Driving"
+  },
+  {
+    "case": "helmet-2",
+    "description": "Pillion and rider on scooter both riding without protective headgear",
+    "expectedType": "No Helmet"
+  },
+  {
+    "case": "signal-2",
+    "description": "Motorbike sped past stop line after amber turned red at Ring Road junction",
+    "expectedType": "Signal Jump"
+  },
+  {
+    "case": "speed-2",
+    "description": "Truck driving dangerously fast above highway speed limit",
+    "expectedType": "Over Speeding"
+  },
+  {
+    "case": "unrelated-1",
+    "description": "Pedestrian asked for directions near the metro station",
+    "expectedType": null
+  }
+]

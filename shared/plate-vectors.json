@@ -1,0 +1,62 @@
+[
+  {
+    "input": "ka 01 ab 1234",
+    "expectedValid": true,
+    "expectedPlate": "KA-01-AB-1234"
+  },
+  {
+    "input": "KA-01-AB-1234",
+    "expectedValid": true,
+    "expectedPlate": "KA-01-AB-1234"
+  },
+  {
+    "input": "mh02cd5678",
+    "expectedValid": true,
+    "expectedPlate": "MH-02-CD-5678"
+  },
+  {
+    "input": "DL-03-EF-9012",
+    "expectedValid": true,
+    "expectedPlate": "DL-03-EF-9012"
+  },
+  {
+    "input": "UP-32-LM-2345",
+    "expectedValid": true,
+    "expectedPlate": "UP-32-LM-2345"
+  },
+  {
+    "input": "ts-09-gh-3456",
+    "expectedValid": true,
+    "expectedPlate": "TS-09-GH-3456"
+  },
+  {
+    "input": "TN 05 JK 7890",
+    "expectedValid": true,
+    "expectedPlate": "TN-05-JK-7890"
+  },
+  {
+    "input": "DL-1-A-1234",
+    "expectedValid": false,
+    "expectedPlate": "DL-1-A-1234"
+  },
+  {
+    "input": "INVALID",
+    "expectedValid": false,
+    "expectedPlate": "INVALID"
+  },
+  {
+    "input": "12-AB-34-5678",
+    "expectedValid": false,
+    "expectedPlate": "12-AB-34-5678"
+  },
+  {
+    "input": "KA-01-ABCD-1234",
+    "expectedValid": false,
+    "expectedPlate": "KA-01-ABCD-1234"
+  },
+  {
+    "input": "",
+    "expectedValid": false,
+    "expectedPlate": ""
+  }
+]

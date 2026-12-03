@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+test-results
+playwright-report
+presentation
+*.pdf
+*.png
+*.jpg
+package-lock.json
+server/scripts/fixtures
+server/src/db/migrations
+shared/*.json

@@ -1,0 +1,24 @@
+{
+  "name": "tms-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Traffic Management System (TMS) - Production Monorepo",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install && npm --prefix presentation install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "dev": "concurrently -n \"SERVER,CLIENT\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:client\"",
+    "build": "npm --prefix client run build",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "test:coverage": "npm --prefix server run test:coverage",
+    "check": "npm run lint && npm run format:check && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "concurrently": "^8.2.2",
+    "prettier": "^3.10.1"
+  }
+}
