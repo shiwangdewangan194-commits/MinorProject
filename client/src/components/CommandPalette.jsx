@@ -11,11 +11,14 @@ import {
   Sliders,
   FileText,
   AlertTriangle,
+  Sparkles,
+  Bot,
   X,
 } from 'lucide-react';
 import { vehiclesApi } from '../api/vehicles';
 import { challansApi } from '../api/challans';
 import { useAuth } from '../auth/AuthContext';
+import { openAiCopilot } from './ai/AiChatbotWidget';
 import { modalVariants, backdropVariants } from '../utils/motion';
 
 export function CommandPalette({ isOpen, onClose }) {
@@ -118,6 +121,7 @@ export function CommandPalette({ isOpen, onClose }) {
           { title: 'Officers', to: '/officers', icon: Users },
           { title: 'Fines Schedule', to: '/fines', icon: Sliders },
           { title: 'Audit Trail', to: '/audit', icon: FileText },
+          { title: 'AI Insights', to: '/ai-insights', icon: Sparkles },
         ]
       : []),
   ];
@@ -223,8 +227,19 @@ export function CommandPalette({ isOpen, onClose }) {
             {!query.trim() && (
               <div className="space-y-1">
                 <div className="px-3 py-1.5 text-[11px] font-bold text-content-muted uppercase tracking-wider">
-                  Quick Navigation
+                  Quick Navigation &amp; AI
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    openAiCopilot();
+                  }}
+                  className="w-full text-left px-3 py-2.5 rounded-xl bg-violet-50/70 dark:bg-violet-950/30 hover:bg-violet-100 dark:hover:bg-violet-900/40 flex items-center gap-2.5 text-xs font-bold text-violet-800 dark:text-violet-200 transition-colors mb-1"
+                >
+                  <Bot className="w-4 h-4 text-violet-600 dark:text-violet-300" />
+                  <span>Ask TMS AI Copilot...</span>
+                </button>
                 <div className="grid grid-cols-2 gap-1.5">
                   {quickPages.map((page) => {
                     const Icon = page.icon;

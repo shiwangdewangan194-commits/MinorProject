@@ -1,6 +1,8 @@
 const env = require('./config/env');
 const createApp = require('./app');
-const { checkDbConnection, closeDbConnections } = require('./config/db');
+const { pool, checkDbConnection, closeDbConnections } = require('./config/db');
+const { reloadFines } = require('./config/fines');
+const { terminateOcrWorker } = require('./ai/ocr');
 const logger = require('./utils/logger');
 
 const app = createApp();
@@ -12,6 +14,7 @@ const server = app.listen(env.PORT, async () => {
   const dbConnected = await checkDbConnection();
   if (dbConnected) {
     logger.info(`Connected to MySQL database "${env.DB_NAME}" at ${env.DB_HOST}:${env.DB_PORT}`);
+    await reloadFines(pool);
   } else {
     logger.warn('--------------------------------------------------------------------------------');
     logger.warn('WARNING: MySQL database is unreachable. Server is operating in DEGRADED mode.');
@@ -48,6 +51,7 @@ function gracefulShutdown(signal) {
     }
 
     try {
+      await terminateOcrWorker();
       await closeDbConnections(app.locals.sessionStore);
       logger.info('Database pool and session store closed cleanly.');
       clearTimeout(forceTimer);

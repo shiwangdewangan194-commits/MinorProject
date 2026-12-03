@@ -68,6 +68,11 @@ export function ViolationSuggestionBox({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-content">
                   Suggested: {suggestResult.violationType}
+                  {suggestResult.source && (
+                    <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-100 dark:bg-violet-900/50 text-violet-800 dark:text-violet-200">
+                      {suggestResult.source === 'gemini' ? 'Gemini AI' : 'Demo Mode'}
+                    </span>
+                  )}
                 </span>
                 <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
                   {formatINR(suggestResult.fineAmount)}

@@ -2,6 +2,7 @@ const ChallanRepository = require('../repositories/challanRepo');
 const { parsePagination } = require('../utils/pagination');
 const AppError = require('../utils/appError');
 const AuditService = require('./auditService');
+const { invalidateAiCaches } = require('./aiService');
 
 class ChallanService {
   /**
@@ -88,6 +89,8 @@ class ChallanService {
       });
     }
 
+    invalidateAiCaches();
+
     return paidChallan;
   }
 
@@ -141,8 +144,9 @@ class ChallanService {
         actor_name: actor.name || actor.username,
         action: 'BULK_PAY',
         entity: 'challan',
-        entity_id: succeeded.map((s) => s.id).join(','),
+        entity_id: `bulk:${succeeded.length}`,
         details: {
+          challanIds: succeeded.map((s) => s.id),
           totalSucceeded: succeeded.length,
           totalFailed: failed.length,
           succeededChallans: succeeded.map((s) => s.challan_no),

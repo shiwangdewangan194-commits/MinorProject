@@ -99,6 +99,15 @@ export function PlateScannerField({
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
                   AI read, please verify ({Math.round((plateAiResult.confidence || 0) * 100)}%)
                 </span>
+                {plateAiResult.source && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 dark:bg-slate-800 text-content-muted">
+                    {plateAiResult.source === 'local-ocr'
+                      ? 'Local OCR'
+                      : plateAiResult.source === 'gemini'
+                        ? 'Gemini Vision'
+                        : 'Demo Mode'}
+                  </span>
+                )}
               </div>
             )}
 

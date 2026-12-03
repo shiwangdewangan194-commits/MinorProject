@@ -96,11 +96,11 @@ export function Login() {
           className="p-6 sm:p-10 flex flex-col justify-center space-y-6"
         >
           <div className="text-center lg:text-left space-y-2">
-            <div className="w-12 h-12 bg-navy-900 text-amber-400 rounded-2xl flex items-center justify-center font-bold text-xl mx-auto lg:hidden shadow-md">
-              TMS
+            <div className="w-12 h-12 bg-navy-900 text-amber-400 rounded-2xl flex items-center justify-center font-bold text-lg mx-auto lg:hidden shadow-md">
+              AI
             </div>
             <h1 className="text-2xl font-bold text-content tracking-tight">
-              Sign in to Enforcement Console
+              Sign in to TMS AI Console
             </h1>
             <p className="text-xs sm:text-sm text-content-muted">
               Select your role and provide your authorized credentials

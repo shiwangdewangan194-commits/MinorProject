@@ -14,6 +14,25 @@ function escapeCsvField(val) {
   return `"${escaped}"`;
 }
 
+/**
+ * Formats a DB timestamp for CSV output in Asia/Kolkata.
+ * The pool runs in UTC with dateStrings enabled, so zone-less 'YYYY-MM-DD HH:mm:ss'
+ * strings are UTC and must not be parsed as server-local time.
+ */
+function formatTimestampIst(value) {
+  if (!value) return '';
+  let date;
+  if (value instanceof Date) {
+    date = value;
+  } else {
+    const raw = String(value).trim();
+    const zoneless = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(raw);
+    date = new Date(zoneless ? `${raw.replace(' ', 'T')}Z` : raw);
+  }
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+}
+
 class StatsService {
   /**
    * Get Dashboard Statistics with COALESCE guarantees and weekly trends
@@ -169,8 +188,8 @@ class StatsService {
         d.violation_type,
         d.total_amount,
         d.status.toUpperCase(),
-        d.issued_at ? new Date(d.issued_at).toLocaleString('en-IN') : '',
-        d.paid_at ? new Date(d.paid_at).toLocaleString('en-IN') : 'N/A',
+        formatTimestampIst(d.issued_at),
+        d.paid_at ? formatTimestampIst(d.paid_at) : 'N/A',
         d.officer_name,
       ]);
     } else if (type === 'violations') {
@@ -208,7 +227,7 @@ class StatsService {
         d.location,
         d.fine_amount,
         d.officer_name,
-        d.created_at ? new Date(d.created_at).toLocaleString('en-IN') : '',
+        formatTimestampIst(d.created_at),
       ]);
     } else if (type === 'vehicles') {
       headers = [
@@ -233,7 +252,7 @@ class StatsService {
         d.vehicle_model || '',
         d.vehicle_color || '',
         d.archived_at ? 'ARCHIVED' : 'ACTIVE',
-        d.created_at ? new Date(d.created_at).toLocaleString('en-IN') : '',
+        formatTimestampIst(d.created_at),
       ]);
     } else {
       throw AppError.badRequest(

@@ -27,7 +27,7 @@ class AuditService {
         actor_name,
         action,
         entity,
-        entity_id: entity_id ? String(entity_id) : null,
+        entity_id: entity_id ? String(entity_id).slice(0, 100) : null,
         detailsJson,
         ip,
       });

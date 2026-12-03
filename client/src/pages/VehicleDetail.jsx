@@ -11,6 +11,7 @@ import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
 import { VehicleSummaryCard } from '../components/vehicles/VehicleSummaryCard';
 import { VehicleHistoryTabs } from '../components/vehicles/VehicleHistoryTabs';
+import { VehicleRiskCard } from '../components/ai/VehicleRiskCard';
 import toast from 'react-hot-toast';
 import { Car, Archive, RotateCcw, Plus } from 'lucide-react';
 
@@ -142,6 +143,8 @@ export function VehicleDetail() {
       />
 
       <VehicleSummaryCard vehicle={v} totals={history.totals} />
+
+      <VehicleRiskCard vehicleId={v.id} plateNo={v.plate_no} />
 
       <VehicleHistoryTabs
         activeTab={activeTab}

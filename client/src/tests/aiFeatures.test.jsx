@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import axe from 'axe-core';
 import { Violations } from '../pages/Violations';
 import { AiInsights } from '../pages/AiInsights';
+import { AiChatbotWidget } from '../components/ai/AiChatbotWidget';
+import { VehicleRiskCard } from '../components/ai/VehicleRiskCard';
+import { AuthProvider } from '../auth/AuthContext';
+import { authApi } from '../api/auth';
 import { aiApi } from '../api/ai';
 import { finesApi } from '../api/fines';
 import { officersApi } from '../api/officers';
@@ -233,5 +237,70 @@ describe('Violations AI-Assisted Features (Vitest)', () => {
       },
     });
     expect(results.violations).toEqual([]);
+  });
+
+  it('AiChatbotWidget opens Copilot, sends a message, renders reply/actions, and passes axe-core', async () => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(authApi, 'getMe').mockResolvedValue({
+      user: { id: 2, username: 'officer_rajesh', name: 'Rajesh Kumar', role: 'officer' },
+      csrfToken: 'test-csrf',
+    });
+    vi.spyOn(aiApi, 'getStatus').mockResolvedValue({ enabled: true, provider: 'mock' });
+    vi.spyOn(aiApi, 'chat').mockResolvedValue({
+      reply: 'Vehicle **KA-01-AB-1234** has 1 unpaid challan of ₹800.',
+      suggestedActions: [{ label: 'Inspect KA-01-AB-1234', route: '/vehicles/1' }],
+      quickFollowUps: ['Show all unpaid challans'],
+    });
+
+    const { container } = render(
+      <BrowserRouter>
+        <AuthProvider>
+          <AiChatbotWidget />
+        </AuthProvider>
+      </BrowserRouter>
+    );
+
+    const openBtn = await screen.findByRole('button', { name: /Open TMS AI Copilot Chatbot/i });
+    fireEvent.click(openBtn);
+
+    const input = await screen.findByLabelText(/Message TMS AI Copilot/i);
+    fireEvent.change(input, { target: { value: 'Check KA-01-AB-1234' } });
+    fireEvent.submit(input.closest('form'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/has 1 unpaid challan of ₹800/i)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Inspect KA-01-AB-1234/i })).toBeInTheDocument();
+    });
+
+    const results = await axe.run(container, {
+      rules: {
+        'color-contrast': { enabled: false },
+      },
+    });
+    expect(results.violations).toEqual([]);
+  });
+
+  it('VehicleRiskCard displays AI risk score, level badge, factors, and recommendation', async () => {
+    vi.spyOn(aiApi, 'getVehicleRisk').mockResolvedValue({
+      vehicleId: 1,
+      plateNo: 'KA-01-AB-1234',
+      score: 78,
+      level: 'Critical',
+      factors: ['3 recorded violation(s) on file.', '1 unpaid challan(s) totaling ₹800.'],
+      recommendation: 'Flag for immediate field intercept and mandatory settlement.',
+    });
+
+    render(
+      <BrowserRouter>
+        <VehicleRiskCard vehicleId={1} plateNo="KA-01-AB-1234" />
+      </BrowserRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/AI Vehicle Risk Profile/i)).toBeInTheDocument();
+      expect(screen.getByText('78')).toBeInTheDocument();
+      expect(screen.getByText(/Critical Risk/i)).toBeInTheDocument();
+      expect(screen.getByText(/Flag for immediate field intercept/i)).toBeInTheDocument();
+    });
   });
 });

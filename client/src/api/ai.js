@@ -30,4 +30,9 @@ export const aiApi = {
   getMetrics: (options = {}) => http.get('/ai/metrics', options),
 
   getSummary: (options = {}) => http.get('/ai/summary', options),
+
+  chat: ({ message, history = [], context = {} }, options = {}) =>
+    http.post('/ai/chat', { message, history, context }, options),
+
+  getVehicleRisk: (id, options = {}) => http.get(`/ai/vehicle-risk/${id}`, options),
 };

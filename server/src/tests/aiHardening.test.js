@@ -307,14 +307,19 @@ describe('AI Hardening, Concurrency, Error Mapping, Metrics, Seed & Privacy', ()
   });
 
   describe('Section 7 & 8: Seeded Anomaly Detection & Period Filter', () => {
-    test('seeded dataset produces at least 3 flags covering all 3 anomaly types', async () => {
+    test('seeded dataset has >=100 vehicles, >=150 challans/violations, and triggers all anomaly rules', async () => {
       const vehicles = [];
       const violations = [];
       const challans = [];
+      const auditLogs = [];
+      const aiEvents = [];
       const officers = [
+        { id: 1, username: 'admin', name: 'Chief Controller Sharma', zone: 'Headquarters' },
         { id: 2, username: 'officer_rajesh', name: 'Rajesh Kumar', zone: 'North Zone' },
         { id: 3, username: 'officer_priya', name: 'Priya Singh', zone: 'South Zone' },
         { id: 4, username: 'officer_amit', name: 'Amit Verma', zone: 'Central Zone' },
+        { id: 5, username: 'officer_neha', name: 'Neha Gupta', zone: 'East Zone' },
+        { id: 6, username: 'officer_vikram', name: 'Vikram Deshmukh', zone: 'West Zone' },
       ];
 
       let nextVid = 1;
@@ -326,7 +331,7 @@ describe('AI Hardening, Concurrency, Error Mapping, Metrics, Seed & Privacy', ()
           if (sql.includes('SELECT COUNT(*) AS count FROM admins')) {
             return [[{ count: 0 }]];
           }
-          if (sql.includes('SELECT id, username, name FROM admins')) {
+          if (sql.includes('FROM admins ORDER BY id')) {
             return [officers];
           }
           if (sql.startsWith('INSERT INTO vehicles')) {
@@ -367,18 +372,34 @@ describe('AI Hardening, Concurrency, Error Mapping, Metrics, Seed & Privacy', ()
             });
             return [{ insertId: chId }];
           }
+          if (sql.startsWith('INSERT INTO audit_log')) {
+            auditLogs.push(params);
+            return [{ insertId: auditLogs.length }];
+          }
+          if (sql.startsWith('INSERT INTO ai_events')) {
+            aiEvents.push(params);
+            return [{ insertId: aiEvents.length }];
+          }
           return [[]];
         },
       };
 
       await seedData(mockConn);
+      expect(vehicles.length).toBeGreaterThanOrEqual(100);
+      expect(violations.length).toBeGreaterThanOrEqual(150);
+      expect(challans.length).toBeGreaterThanOrEqual(150);
+      expect(auditLogs.length).toBeGreaterThanOrEqual(5);
+      expect(aiEvents.length).toBeGreaterThanOrEqual(5);
+
       const result = analyzeAnomalies({ vehicles, violations, officers, challans });
 
       const types = new Set(result.flags.map((f) => f.type));
-      expect(result.flags.length).toBeGreaterThanOrEqual(3);
+      expect(result.flags.length).toBeGreaterThanOrEqual(4);
       expect(types.has('vehicle_spike_24h')).toBe(true);
+      expect(types.has('vehicle_spike_7d')).toBe(true);
       expect(types.has('officer_outlier')).toBe(true);
       expect(types.has('unpaid_concentration')).toBe(true);
+      expect(types.has('high_severity_unpaid')).toBe(true);
       for (const flag of result.flags) {
         expect(flag.explanation).toContain(
           'Review recommended. This is a statistical signal, not a finding of wrongdoing.'

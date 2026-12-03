@@ -8,6 +8,7 @@ import { Modal } from '../components/Modal';
 import { Skeleton } from '../components/Skeleton';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
+import { formatDateTime } from '../utils/format';
 import { FileText, Search, Filter, Eye, ShieldCheck, Globe, Clock, User } from 'lucide-react';
 
 function getActionBadgeStyle(action = '') {
@@ -172,7 +173,7 @@ export function AuditLog() {
                       <td className="px-5 py-3.5 whitespace-nowrap text-content-muted text-xs">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-content-muted" />
-                          <span>{new Date(log.created_at || log.createdAt).toLocaleString()}</span>
+                          <span>{formatDateTime(log.created_at || log.createdAt)}</span>
                         </div>
                       </td>
                       <td className="px-5 py-3.5 font-medium text-content whitespace-nowrap">
@@ -245,7 +246,7 @@ export function AuditLog() {
           selectedLog
             ? `${selectedLog.action} performed by ${selectedLog.actor_name || selectedLog.actorName || 'System'} on ${
                 selectedLog.created_at || selectedLog.createdAt
-                  ? new Date(selectedLog.created_at || selectedLog.createdAt).toLocaleString()
+                  ? formatDateTime(selectedLog.created_at || selectedLog.createdAt)
                   : ''
               }`
             : ''

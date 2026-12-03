@@ -5,6 +5,17 @@ const { validatePositiveFineAmount } = require('../validators/common');
 const AppError = require('../utils/appError');
 const AuditService = require('./auditService');
 
+/**
+ * express-validator's isBoolean() accepts the strings 'true'/'false'/'1'/'0', and
+ * Boolean('false') is true. Parse explicitly so a string 'false' really deactivates.
+ */
+function parseBooleanFlag(value) {
+  if (typeof value === 'string') {
+    return !['false', '0', 'no', 'off', ''].includes(value.trim().toLowerCase());
+  }
+  return Boolean(value);
+}
+
 class FinesService {
   /**
    * List all fines configured in the system
@@ -48,7 +59,7 @@ class FinesService {
 
     await FinesRepository.updateByType(cleanType, {
       amount: fineAmount,
-      isActive: Boolean(is_active),
+      isActive: parseBooleanFlag(is_active),
       updatedBy,
     });
 
@@ -63,7 +74,11 @@ class FinesService {
         action: 'UPDATE',
         entity: 'fine',
         entity_id: cleanType,
-        details: { oldAmount: existing.amount, newAmount: fineAmount, is_active },
+        details: {
+          oldAmount: existing.amount,
+          newAmount: fineAmount,
+          is_active: parseBooleanFlag(is_active),
+        },
       });
     }
 

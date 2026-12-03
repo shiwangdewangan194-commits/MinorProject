@@ -12,12 +12,29 @@ export function formatINR(amount) {
 }
 
 /**
+ * Parses a timestamp coming from the API into a Date.
+ * MySQL returns zone-less 'YYYY-MM-DD HH:mm:ss' strings that are in UTC; the browser
+ * would otherwise read them as local time and shift them by the viewer's UTC offset.
+ */
+export function parseServerDate(input) {
+  if (input instanceof Date) return input;
+  if (typeof input === 'string') {
+    const raw = input.trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(raw)) {
+      return new Date(`${raw.replace(' ', 'T')}Z`);
+    }
+    return new Date(raw);
+  }
+  return new Date(input);
+}
+
+/**
  * Formats UTC timestamp into Asia/Kolkata timezone
  * Example output: "09 Jul 2026, 6:46 PM"
  */
 export function formatDateTime(dateInput) {
   if (!dateInput) return '—';
-  const d = new Date(dateInput);
+  const d = parseServerDate(dateInput);
   if (isNaN(d.getTime())) return '—';
 
   return new Intl.DateTimeFormat('en-IN', {
@@ -36,7 +53,7 @@ export function formatDateTime(dateInput) {
  */
 export function formatRelativeTime(dateInput) {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
+  const d = parseServerDate(dateInput);
   const now = new Date();
   const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
 
@@ -49,4 +66,20 @@ export function formatRelativeTime(dateInput) {
   if (diffDays < 30) return `${diffDays}d ago`;
 
   return formatDateTime(dateInput);
+}
+
+/**
+ * Formats a UTC timestamp as a date only in Asia/Kolkata (e.g. "09 Jul 2026")
+ */
+export function formatDate(dateInput) {
+  if (!dateInput) return '—';
+  const d = parseServerDate(dateInput);
+  if (isNaN(d.getTime())) return '—';
+
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
 }

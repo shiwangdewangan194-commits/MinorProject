@@ -1,4 +1,6 @@
 const request = require('supertest');
+const fs = require('fs');
+const path = require('path');
 const bcrypt = require('bcryptjs');
 const sharp = require('sharp');
 const createApp = require('../app');
@@ -8,6 +10,7 @@ const FinesService = require('../services/finesService');
 const AuditService = require('../services/auditService');
 const aiService = require('../services/aiService');
 const { MockProvider } = require('../ai/provider');
+const { terminateOcrWorker } = require('../ai/ocr');
 
 describe('AI Routes, Security Gates, and Graceful Degradation', () => {
   let app;
@@ -347,6 +350,198 @@ describe('AI Routes, Security Gates, and Graceful Degradation', () => {
 
       const healthRes = await request(app).get('/api/health');
       expect(healthRes.status).toBe(200);
+    });
+  });
+
+  describe('Feature E: AI Copilot Chatbot & Vehicle Risk Scoring', () => {
+    test('POST /api/ai/chat requires auth and CSRF and validates message', async () => {
+      const unauth = await request(app).post('/api/ai/chat').send({ message: 'Hello' });
+      expect(unauth.status).toBe(401);
+
+      const { cookie, csrfToken } = await loginAs('officer');
+      const noCsrf = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', cookie)
+        .send({ message: 'Hello' });
+      expect(noCsrf.status).toBe(403);
+
+      const emptyMsg = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ message: '   ' });
+      expect(emptyMsg.status).toBe(400);
+    });
+
+    test('POST /api/ai/chat answers fine rates and plate lookups with live DB context', async () => {
+      const { cookie, csrfToken } = await loginAs('officer');
+
+      jest.spyOn(db.pool, 'query').mockImplementation(async (sql) => {
+        if (sql.includes('FROM vehicles WHERE plate_no')) {
+          return [
+            [
+              {
+                id: 1,
+                plate_no: 'KA-01-AB-1234',
+                owner_name: 'Ramesh Patel',
+                vehicle_type: 'Car',
+                vehicle_model: 'Honda City',
+              },
+            ],
+          ];
+        }
+        if (sql.includes('FROM vehicles WHERE id')) {
+          return [
+            [
+              {
+                id: 1,
+                plate_no: 'KA-01-AB-1234',
+                owner_name: 'Ramesh Patel',
+                vehicle_type: 'Car',
+                vehicle_model: 'Honda City',
+                archived_at: null,
+              },
+            ],
+          ];
+        }
+        if (sql.includes('FROM violations WHERE vehicle_id')) {
+          return [
+            [
+              {
+                id: 1,
+                vehicle_id: 1,
+                violation_type: 'Over Speeding',
+                fine_amount: 1500,
+                created_at: new Date().toISOString(),
+              },
+            ],
+          ];
+        }
+        if (sql.includes('FROM challans WHERE vehicle_id')) {
+          return [
+            [
+              {
+                id: 1,
+                challan_no: 'CHL-001',
+                total_amount: 1500,
+                status: 'unpaid',
+                issued_at: new Date().toISOString(),
+              },
+            ],
+          ];
+        }
+        if (sql.includes('AS totalVehicles')) {
+          return [
+            [
+              {
+                totalVehicles: 5,
+                totalViolations: 5,
+                paidChallans: 3,
+                unpaidChallans: 2,
+                revenueCollected: 3000,
+                pendingDues: 5500,
+              },
+            ],
+          ];
+        }
+        return [[]];
+      });
+
+      const plateRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ message: 'Check KA-01-AB-1234' });
+
+      expect(plateRes.status).toBe(200);
+      expect(plateRes.body.reply).toContain('KA-01-AB-1234');
+      expect(plateRes.body.reply).toContain('Ramesh Patel');
+      expect(plateRes.body.suggestedActions.some((a) => a.route === '/vehicles/1')).toBe(true);
+
+      const fineRes = await request(app)
+        .post('/api/ai/chat')
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', csrfToken)
+        .send({ message: 'What is the fine for No Helmet?' });
+
+      expect(fineRes.status).toBe(200);
+      expect(fineRes.body.reply).toContain('No Helmet');
+      expect(fineRes.body.reply).toContain('500');
+    });
+
+    test('GET /api/ai/vehicle-risk/:id validates ID, returns 404 if missing, and computes risk profile', async () => {
+      const { cookie } = await loginAs('officer');
+
+      const badId = await request(app).get('/api/ai/vehicle-risk/abc').set('Cookie', cookie);
+      expect(badId.status).toBe(400);
+
+      jest.spyOn(db.pool, 'query').mockResolvedValueOnce([[]]);
+      const missingRes = await request(app).get('/api/ai/vehicle-risk/999').set('Cookie', cookie);
+      expect(missingRes.status).toBe(404);
+
+      jest
+        .spyOn(db.pool, 'query')
+        .mockResolvedValueOnce([
+          [
+            {
+              id: 1,
+              plate_no: 'KA-01-AB-1234',
+              owner_name: 'Ramesh Patel',
+              vehicle_type: 'Car',
+              vehicle_model: 'Honda City',
+              archived_at: null,
+            },
+          ],
+        ])
+        .mockResolvedValueOnce([
+          [
+            {
+              id: 1,
+              violation_type: 'Over Speeding',
+              fine_amount: 1500,
+              created_at: new Date().toISOString(),
+            },
+            {
+              id: 2,
+              violation_type: 'Drunk Driving',
+              fine_amount: 5000,
+              created_at: new Date().toISOString(),
+            },
+          ],
+        ])
+        .mockResolvedValueOnce([
+          [
+            { id: 1, challan_no: 'CHL-001', total_amount: 1500, status: 'paid' },
+            { id: 2, challan_no: 'CHL-002', total_amount: 5000, status: 'unpaid' },
+          ],
+        ]);
+
+      const okRes = await request(app).get('/api/ai/vehicle-risk/1').set('Cookie', cookie);
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.plateNo).toBe('KA-01-AB-1234');
+      expect(okRes.body.score).toBeGreaterThanOrEqual(50);
+      expect(['High', 'Critical']).toContain(okRes.body.level);
+      expect(Array.isArray(okRes.body.factors)).toBe(true);
+      expect(okRes.body.calculatedAt).toBeDefined();
+      expect(okRes.body.disclaimer).toMatch(/not proof of wrongdoing/i);
+    });
+
+    test('POST /api/ai/plate-read runs real local Tesseract OCR when AI_PROVIDER=local', async () => {
+      process.env.AI_PROVIDER = 'local';
+      const { cookie, csrfToken } = await loginAs('officer');
+      const clearPng = fs.readFileSync(path.resolve(__dirname, '../../scripts/fixtures/clear.png'));
+
+      const res = await request(app)
+        .post('/api/ai/plate-read')
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', csrfToken)
+        .attach('image', clearPng, { filename: 'clear.png', contentType: 'image/png' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.plate).toBe('KA-01-AB-1234');
+      expect(res.body.source).toBe('local-ocr');
+      expect(res.body.confidence).toBeGreaterThanOrEqual(0.7);
+      await terminateOcrWorker();
     });
   });
 });

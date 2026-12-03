@@ -1,5 +1,5 @@
 import { StatusBadge } from '../StatusBadge';
-import { formatINR } from '../../utils/format';
+import { formatINR, formatDate } from '../../utils/format';
 
 export function VehicleSummaryCard({ vehicle, totals }) {
   return (
@@ -42,7 +42,7 @@ export function VehicleSummaryCard({ vehicle, totals }) {
           <div>
             <span className="text-content-muted block">Registered On</span>
             <span className="font-bold text-content text-sm">
-              {new Date(vehicle.created_at).toLocaleDateString('en-IN')}
+              {formatDate(vehicle.created_at)}
             </span>
           </div>
         </div>

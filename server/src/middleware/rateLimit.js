@@ -85,10 +85,24 @@ const summaryLimiter = rateLimit({
   skip: () => env.SKIP_RATE_LIMIT,
 });
 
+const chatLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: () => env.AI_CHAT_RATE_LIMIT,
+  keyGenerator: (req) => `chat:${req.session?.user?.id || req.ip}`,
+  standardHeaders: true,
+  legacyHeaders: true,
+  handler: sendRateLimitResponse({
+    error: 'AI_RATE_LIMITED',
+    message: 'Too many AI Assistant messages. Please wait a moment and try again.',
+  }),
+  skip: () => env.SKIP_RATE_LIMIT,
+});
+
 module.exports = {
   loginLimiter,
   changePasswordLimiter,
   plateReadLimiter,
   suggestLimiter,
   summaryLimiter,
+  chatLimiter,
 };

@@ -119,8 +119,12 @@ export function registerDbStatusListener(callback) {
   onDbUnavailableCallback = callback;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+
+export { API_BASE_URL };
+
 const http = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
@@ -162,7 +166,13 @@ http.interceptors.response.use(
       }
     }
 
-    if (normalized.status === 401 && !window.location.pathname.startsWith('/login')) {
+    // Only a missing/expired session should force a re-login. Other 401s (for example
+    // INVALID_PASSWORD or INVALID_CREDENTIALS) are normal form errors shown inline.
+    const isSessionExpired =
+      normalized.status === 401 &&
+      (normalized.code === 'UNAUTHORIZED' || normalized.code === 'UNAUTHENTICATED');
+
+    if (isSessionExpired && !window.location.pathname.startsWith('/login')) {
       const next = encodeURIComponent(window.location.pathname + window.location.search);
       window.location.href = `/login?next=${next}`;
     }

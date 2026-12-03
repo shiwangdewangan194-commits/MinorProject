@@ -6,7 +6,8 @@ import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
 import { AiAccuracyGrid } from '../components/ai/AiAccuracyGrid';
 import { AnomalyFlagList } from '../components/ai/AnomalyFlagList';
-import { Sparkles, RefreshCw, Info } from 'lucide-react';
+import { openAiCopilot } from '../components/ai/AiChatbotWidget';
+import { Sparkles, RefreshCw, Info, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export function AiInsights() {
@@ -100,6 +101,15 @@ export function AiInsights() {
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{refreshing ? 'Refreshing...' : 'Re-run Analysis'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openAiCopilot('Any AI anomalies or risks?')}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl font-bold text-xs shadow-sm transition-colors"
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Ask AI Copilot</span>
           </button>
         </div>
       </div>

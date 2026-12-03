@@ -5,7 +5,7 @@ const logger = require('../utils/logger');
 
 const HEALTH_TIMEOUT_MS = 2000;
 
-const pool = mysql.createPool({
+const poolConfig = {
   host: env.DB_HOST,
   port: env.DB_PORT,
   user: env.DB_USER,
@@ -17,7 +17,28 @@ const pool = mysql.createPool({
   connectTimeout: HEALTH_TIMEOUT_MS,
   timezone: '+00:00', // store UTC
   dateStrings: true,
-});
+  ...(env.DB_SSL
+    ? {
+        ssl: {
+          rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED,
+        },
+      }
+    : {}),
+};
+
+const pool = mysql.createPool(poolConfig);
+
+// Keep the MySQL session clock in UTC so NOW()/CURRENT_TIMESTAMP values match the
+// "store UTC" contract (the client converts them to Asia/Kolkata for display).
+if (typeof pool.on === 'function') {
+  pool.on('connection', (connection) => {
+    connection.query("SET time_zone = '+00:00'", (err) => {
+      if (err) {
+        logger.warn(`Could not set session time_zone to UTC: ${err.message}`);
+      }
+    });
+  });
+}
 
 let isDbHealthy = false;
 
@@ -73,7 +94,12 @@ async function withTransaction(callback) {
     await connection.commit();
     return result;
   } catch (err) {
-    await connection.rollback();
+    try {
+      await connection.rollback();
+    } catch (rollbackErr) {
+      // Never mask the original failure with a rollback failure
+      logger.warn(`Transaction rollback failed: ${rollbackErr.message}`);
+    }
     throw err;
   } finally {
     connection.release();

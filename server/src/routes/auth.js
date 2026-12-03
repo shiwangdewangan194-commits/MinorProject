@@ -87,6 +87,7 @@ router.post(
           userId: req.session.user.id,
           currentPassword: req.body.currentPassword,
           newPassword: req.body.newPassword,
+          currentSessionId: req.sessionID,
         },
         req.session.user
       );

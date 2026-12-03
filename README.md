@@ -205,24 +205,26 @@ Open your browser to: **`http://localhost:5173`**
 
 ## 🔐 Default Login Credentials
 
-| Role        | Username         | Password     | Full Name               | Badge No | Zone                 | System Privileges                                                                |
-| :---------- | :--------------- | :----------- | :---------------------- | :------- | :------------------- | :------------------------------------------------------------------------------- |
-| **Admin**   | `admin`          | `admin123`   | Chief Controller Sharma | ADM-001  | Headquarters         | Full access, Reports, Fines Schedule, Audit Log, Officer Management, Demo Reset  |
-| **Officer** | `officer_rajesh` | `officer123` | Rajesh Kumar            | POL-101  | Central Traffic Zone | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
-| **Officer** | `officer_priya`  | `officer123` | Priya Singh             | POL-102  | Cyber Corridor Zone  | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
-| **Officer** | `officer_amit`   | `officer123` | Amit Verma              | POL-103  | Airport Expressway   | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
+| Role        | Username         | Password     | Full Name               | Badge No | Zone         | System Privileges                                                                |
+| :---------- | :--------------- | :----------- | :---------------------- | :------- | :----------- | :------------------------------------------------------------------------------- |
+| **Admin**   | `admin`          | `admin123`   | Chief Controller Sharma | ADM-001  | Headquarters | Full access, Reports, Fines Schedule, Audit Log, Officer Management, Demo Reset  |
+| **Officer** | `officer_rajesh` | `officer123` | Rajesh Kumar            | OFF-101  | North Zone   | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
+| **Officer** | `officer_priya`  | `officer123` | Priya Singh             | OFF-102  | South Zone   | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
+| **Officer** | `officer_amit`   | `officer123` | Amit Verma              | OFF-103  | Central Zone | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
+| **Officer** | `officer_neha`   | `officer123` | Neha Gupta              | OFF-104  | East Zone    | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
+| **Officer** | `officer_vikram` | `officer123` | Vikram Deshmukh         | OFF-105  | West Zone    | Vehicle Registry, Book Violations, Single/Bulk Challan Settlement, Receipt Print |
 
 ---
 
 ## ⚖️ Business Rules & Integrity Guarantees
 
-1. **Server-Owned Fine Tariffs:**
+1. **Server-Owned Fine Tariffs (6 Statutory Categories):**
    Fine calculations are strictly performed on the backend via the `fines` schedule table. Client-supplied amounts are ignored.
    - Over Speeding: **₹1,500**
    - Signal Jump: **₹1,000**
    - Drunk Driving: **₹5,000**
-   - No Helmet: **₹500**
    - No Seatbelt: **₹800**
+   - No Helmet: **₹500**
    - Wrong Parking: **₹300**
 2. **Standard Plate Normalization:**
    Plates are sanitized, uppercased, and normalized to `XX-00-XX-0000` (e.g., `ka 01 ab 1234` → `KA-01-AB-1234`). Both server and client mirror identical validation logic against shared test vectors.
@@ -380,39 +382,59 @@ node render_slides.js
 
 ## 🤖 AI Features
 
-TMS includes three human-in-the-loop AI-assisted capabilities (plus an optional Admin Dashboard executive summary) engineered with strict privacy, cost controls, and graceful degradation:
+TMS AI integrates five human-in-the-loop AI capabilities across the entire enforcement console, engineered with strict privacy, cost controls, and graceful degradation:
 
 1. **Feature A — License Plate Reader (OCR) (`POST /api/ai/plate-read`):**
-   - **What it does:** Officers can click **Scan plate from photo** on the Violations page to upload or capture a vehicle image (JPEG, PNG, or WebP up to 5 MB). The server validates actual file magic bytes, strips all EXIF/GPS/device metadata in memory using `sharp`, calls the configured vision provider, and normalises the detected plate to Indian format (`XX-00-XX-0000`). If confidence is >= 70%, the plate field is pre-filled with an **"AI read, please verify"** badge.
+   - **What it does:** Officers can click **Scan plate from photo** on the Violations page or inside the AI Copilot chatbot to upload or capture a vehicle image (JPEG, PNG, or WebP up to 5 MB). The server validates actual file magic bytes, strips all EXIF/GPS/device metadata in memory using `sharp`, calls the configured vision provider, and normalises the detected plate to Indian format (`XX-00-XX-0000`). If confidence is >= 70%, the plate field is pre-filled with an **"AI read, please verify"** badge.
    - **What it does NOT do:** It never stores images on disk or in the database, never creates a violation automatically, and never guesses silently when confidence is below 70% or the format is invalid.
 
 2. **Feature B — Violation Category Suggestion (`POST /api/ai/suggest-violation`):**
    - **What it does:** Officers can click **Suggest with AI** and type a 3–300 character field description. The server passes only the description and active violation type names to the provider, validates the returned type against the active `fines` table, and displays the suggested type, server-computed fine, and short reason. The officer can click **Use this** or **Ignore**.
    - **What it does NOT do:** The AI model never sets or overrides fine amounts; fines always come from the server `fines` table.
 
-3. **Feature C — Statistical Anomaly Detection (`GET /api/ai/insights`, Admin Only):**
-   - **What it does:** Pure statistical analysis (zero external AI calls, cached 5 minutes) displayed on `/ai-insights`:
+3. **Feature C — Statistical Anomaly & Smart Risk Detection (`GET /api/ai/insights`, Admin Only):**
+   - **What it does:** Pure statistical & risk analysis (zero external AI calls, cached 5 minutes) displayed on `/ai-insights`:
      - _Vehicle Spike:_ Flags vehicles with 3+ violations in 24 hours, or 7-day counts exceeding 3 standard deviations above the fleet mean (requires >= 10 vehicles).
      - _Officer Daily Outlier:_ Flags daily challan counts exceeding 3 standard deviations above an officer's 30-day mean (requires >= 14 active days per officer).
-     - _Unpaid Concentration:_ Flags zones/locations where unpaid challans exceed 50% of total challans (minimum 10 challans).
+     - _Unpaid Concentration & Fleet Risk:_ Flags zones where unpaid challans exceed 50% (min 10 challans), high-severity unpaid challans, and elevated fleet unpaid ratios.
    - **What it does NOT do:** Flags are advisory signals (`"review recommended"`), never conclusions of wrongdoing.
 
 4. **Feature D — Dashboard Executive Summary (`GET /api/ai/summary`, Admin Only):**
    - Sends only aggregate counts and totals (never personal data) to produce a 3-sentence summary cached for 1 hour.
 
-### AI Setup & Demo Mode (Without an API Key)
+5. **Feature E — TMS AI Copilot Chatbot & Vehicle Risk Scoring (`POST /api/ai/chat`, `GET /api/ai/vehicle-risk/:id`):**
+   - **AI Copilot Widget:** Persistent floating AI assistant across every page that answers live questions about vehicle plates, unpaid challans, statutory fine rates, violation classification, and traffic anomalies—with clickable navigation actions and inline plate photo OCR scanning.
+   - **AI Vehicle Risk Profile:** Computes a 0–100 risk score (`Low`, `Moderate`, `High`, `Critical`) and enforcement recommendation on each Vehicle Detail page.
+
+### AI Setup (Live Gemini 2.5 Flash + Local Tesseract OCR)
 
 Configure these variables in `server/.env`:
 
 ```env
-AI_PROVIDER=mock          # Set to 'gemini' for live Gemini API, or 'mock' for deterministic demos
-AI_API_KEY=               # Required only when AI_PROVIDER=gemini; never exposed to browser or logs
-AI_MODEL=gemini-2.5-flash # Vision-capable model identifier
+AI_PROVIDER=gemini        # 'gemini' (live Gemini + local Tesseract OCR), 'local' (local OCR only), or 'mock' (deterministic demo)
+AI_API_KEY=               # Paste your Google Gemini API key locally; never commit or expose to frontend
+AI_MODEL=gemini-2.5-flash # Vision & text model identifier
 AI_MONTHLY_LIMIT=200      # Per-user monthly AI request cap
 ```
 
-- **Running demos without an API key:** Set `AI_PROVIDER=mock` in `server/.env`. All AI buttons and endpoints work with deterministic fixtures.
-- **Disabled state:** If `AI_PROVIDER` and `AI_API_KEY` are both unset, AI routes return `503 AI_DISABLED` and AI buttons appear disabled with `"AI assistance is not configured. You can still enter details manually."` while the rest of TMS runs normally.
+- **Local OCR (`tesseract.js`):** Runs directly in Node.js (with `sharp` grayscale/contrast preprocessing and EXIF/GPS stripping) for `AI_PROVIDER=local` or `AI_PROVIDER=gemini` (falling back to Gemini Vision if local OCR confidence is below 70%). Even if Gemini quota is exhausted, local OCR continues operating.
+- **College Presentation Guide:** See [`docs/COLLEGE_PRESENTATION_GUIDE.md`](./docs/COLLEGE_PRESENTATION_GUIDE.md) for the live demo script and Q&A notes.
+
+---
+
+## ☁️ Production Deployment (Vercel + Render + Managed Cloud MySQL)
+
+1. **Managed Cloud MySQL (Aiven / TiDB Cloud / Railway / Azure MySQL):**
+   - Create database `minorproject` and obtain `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`.
+   - Enable `DB_SSL=true` in Render backend environment variables.
+2. **Backend on Render (using [`render.yaml`](./render.yaml)):**
+   - Root Directory: `server` | Build Command: `npm install` | Start Command: `npm run migrate && npm start` | Health Check: `/api/health`.
+   - Configure secrets in Render Dashboard: `CLIENT_ORIGIN=https://<your-vercel-domain>.vercel.app`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME=minorproject`, `DB_SSL=true`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`, `AI_PROVIDER=gemini`, `AI_MODEL=gemini-2.5-flash`, `AI_API_KEY=<your-gemini-key>`.
+   - _Free-tier note:_ Render free web services spin down after 15 minutes of inactivity (~30–50s cold start). Open `/api/health` 1 minute before your college presentation so the instance is warm.
+3. **Frontend on Vercel (using [`client/vercel.json`](./client/vercel.json)):**
+   - Root Directory: `client` | Framework Preset: `Vite` | Build Command: `npm run build` | Output Directory: `dist`.
+   - Environment variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`.
+   - Never add `AI_API_KEY` or MySQL credentials to Vercel environment variables.
 
 ### AI Troubleshooting Table
 

@@ -9,6 +9,7 @@ const ViolationRepository = require('../repositories/violationRepo');
 const ChallanRepository = require('../repositories/challanRepo');
 const VehicleService = require('./vehicleService');
 const AuditService = require('./auditService');
+const { invalidateAiCaches } = require('./aiService');
 
 class ViolationService {
   /**
@@ -98,6 +99,12 @@ class ViolationService {
     let vehicle = null;
     if (vehicle_id) {
       vehicle = await VehicleService.getVehicleById(vehicle_id);
+      if (vehicle && vehicle.archived_at) {
+        throw AppError.conflict(
+          'This vehicle is archived. Restore it before recording new violations.',
+          'VEHICLE_ARCHIVED'
+        );
+      }
     } else if (plate_no) {
       const norm = normalisePlate(plate_no);
       vehicle = await VehicleService.getVehicleByPlate(norm.valid ? norm.plate : plate_no);
@@ -181,6 +188,8 @@ class ViolationService {
         },
       });
     }
+
+    invalidateAiCaches();
 
     return result;
   }

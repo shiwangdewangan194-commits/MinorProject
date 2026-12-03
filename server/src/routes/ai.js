@@ -5,14 +5,22 @@ const { requireLogin, requireRole } = require('../middleware/auth');
 const { requireDb } = require('../middleware/dbCheck');
 const { verifyCsrf } = require('../middleware/csrf');
 const { handleValidationErrors, rejectUnknownFields } = require('../middleware/validate');
-const { plateReadLimiter, suggestLimiter, summaryLimiter } = require('../middleware/rateLimit');
+const { validateIdParam } = require('../validators/params');
+const {
+  plateReadLimiter,
+  suggestLimiter,
+  summaryLimiter,
+  chatLimiter,
+} = require('../middleware/rateLimit');
 const {
   AiError,
   getConfig,
   isAiConfigured,
+  isGeminiConfigured,
   readPlateFromImage,
   suggestViolation,
   summarizeDashboard,
+  chatWithAi,
 } = require('../ai/provider');
 const {
   detectImageMimeFromMagicBytes,
@@ -24,6 +32,8 @@ const {
   getExecutiveSummaryAggregates,
   getCachedSummary,
   setCachedSummary,
+  buildChatContext,
+  getVehicleRiskProfile,
 } = require('../services/aiService');
 const FinesService = require('../services/finesService');
 const AuditService = require('../services/auditService');
@@ -83,10 +93,15 @@ function sendAiError(req, res, err, next) {
  */
 router.get('/ai/status', requireLogin, (_req, res) => {
   const configured = isAiConfigured();
-  const { provider, monthlyLimit } = getConfig();
+  const geminiEnabled = isGeminiConfigured();
+  const { provider, model, monthlyLimit } = getConfig();
   return res.json({
     enabled: configured,
     provider: configured ? provider || 'gemini' : null,
+    geminiEnabled,
+    ocrEngine: provider === 'mock' ? 'mock' : 'tesseract.js',
+    ocrEnabled: configured,
+    model: geminiEnabled ? model : null,
     monthlyLimit,
     message: configured
       ? null
@@ -145,6 +160,7 @@ router.post(
       const aiResult = await readPlateFromImage(cleanBuffer, detectedMime);
       const confidence = Number(aiResult?.confidence || 0);
       const rawText = aiResult?.rawText ? String(aiResult.rawText).trim() : '';
+      const source = aiResult?.source || (getConfig().provider === 'mock' ? 'mock' : 'local-ocr');
 
       let normalisedPlate = null;
       let isValidFormat = false;
@@ -169,6 +185,7 @@ router.post(
           rawText,
           normalised: false,
           lowConfidence: confidence < 0.7,
+          source,
           reason:
             'Could not detect a valid Indian license plate format. Please enter the plate manually.',
         });
@@ -182,6 +199,7 @@ router.post(
           rawText,
           normalised: false,
           lowConfidence: true,
+          source,
           reason:
             'Confidence is below 70%. Please type the plate number manually to avoid mistakes.',
         });
@@ -194,6 +212,7 @@ router.post(
         rawText,
         normalised: true,
         lowConfidence: false,
+        source,
         reason: null,
       });
     } catch (err) {
@@ -285,6 +304,7 @@ router.post(
         fineAmount: fineMap[suggested],
         confidence: Number(aiResult.confidence || 0),
         reason,
+        source: getConfig().provider === 'mock' ? 'mock' : 'gemini',
       });
     } catch (err) {
       await logAiEvent({ type: 'suggest', userId, outcome: 'error' });
@@ -303,7 +323,9 @@ router.post(
   verifyCsrf,
   rejectUnknownFields(['type', 'outcome', 'confidence', 'suggestedType']),
   [
-    body('type').isIn(['plate_read', 'suggest', 'summary']).withMessage('Invalid AI event type'),
+    body('type')
+      .isIn(['plate_read', 'suggest', 'summary', 'chat', 'risk_scan'])
+      .withMessage('Invalid AI event type'),
     body('outcome')
       .isIn(['accepted', 'rejected', 'edited', 'ignored', 'error'])
       .withMessage('Invalid AI event outcome'),
@@ -418,6 +440,7 @@ router.get(
       const payload = {
         summary: result.summary,
         generatedAt: new Date().toISOString(),
+        source: getConfig().provider === 'mock' ? 'mock' : 'gemini',
       };
       setCachedSummary(payload);
       await logAiEvent({ type: 'summary', userId, outcome: 'accepted' });
@@ -426,6 +449,99 @@ router.get(
     } catch (err) {
       await logAiEvent({ type: 'summary', userId, outcome: 'error' });
       return sendAiError(req, res, err, next);
+    }
+  }
+);
+
+/**
+ * POST /api/ai/chat
+ * Context-aware TMS AI Copilot Chatbot endpoint.
+ */
+router.post(
+  '/ai/chat',
+  requireLogin,
+  verifyCsrf,
+  chatLimiter,
+  rejectUnknownFields(['message', 'history', 'context']),
+  [
+    body('message')
+      .isString()
+      .withMessage('Message must be text')
+      .trim()
+      .isLength({ min: 1, max: 500 })
+      .withMessage('Message must be between 1 and 500 characters'),
+    body('history')
+      .optional()
+      .isArray({ max: 10 })
+      .withMessage('History must be an array of at most 10 turns'),
+    body('context').optional().isObject().withMessage('Context must be an object'),
+  ],
+  handleValidationErrors,
+  async (req, res, next) => {
+    const userId = req.session.user.id;
+    const userRole = req.session.user.role || 'officer';
+    try {
+      if (!isAiConfigured()) {
+        throw new AiError(
+          'AI_DISABLED',
+          'AI assistance is not configured. You can still use manual navigation.',
+          503
+        );
+      }
+
+      await checkAndIncrementMonthlyUsage(userId);
+
+      const safeHistory = Array.isArray(req.body.history)
+        ? req.body.history
+            .filter(
+              (m) =>
+                m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string'
+            )
+            .slice(-6)
+            .map((m) => ({ role: m.role, content: m.content.trim().slice(0, 500) }))
+        : [];
+
+      const liveContext = await buildChatContext({
+        userRole,
+        message: req.body.message,
+      });
+      if (req.body.context?.page) {
+        liveContext.currentPage = String(req.body.context.page).slice(0, 60);
+      }
+
+      const result = await chatWithAi(req.body.message, safeHistory, liveContext);
+      await logAiEvent({ type: 'chat', userId, outcome: 'accepted', confidence: 0.95 });
+
+      return res.json({
+        reply: result.reply,
+        suggestedActions: result.suggestedActions || [],
+        quickFollowUps: result.quickFollowUps || [],
+        provider: getConfig().provider || 'gemini',
+        source: getConfig().provider === 'mock' ? 'mock' : 'gemini',
+      });
+    } catch (err) {
+      await logAiEvent({ type: 'chat', userId, outcome: 'error' });
+      return sendAiError(req, res, err, next);
+    }
+  }
+);
+
+/**
+ * GET /api/ai/vehicle-risk/:id
+ * Computes real-time AI Risk Score (0-100) and enforcement recommendation for a vehicle.
+ */
+router.get(
+  '/ai/vehicle-risk/:id',
+  requireDb,
+  requireLogin,
+  validateIdParam('id', 'vehicle ID'),
+  handleValidationErrors,
+  async (req, res, next) => {
+    try {
+      const profile = await getVehicleRiskProfile(Number(req.params.id));
+      return res.json(profile);
+    } catch (err) {
+      return next(err);
     }
   }
 );

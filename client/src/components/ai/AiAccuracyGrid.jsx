@@ -4,6 +4,7 @@ const FEATURE_LABELS = {
   plate_read: 'Plate Reader (OCR)',
   suggest: 'Violation Suggestion',
   summary: 'Dashboard Summary',
+  chat: 'AI Copilot Chat',
 };
 
 export function AiAccuracyGrid({ metrics }) {
@@ -22,8 +23,8 @@ export function AiAccuracyGrid({ metrics }) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {['plate_read', 'suggest', 'summary'].map((feat) => {
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {['plate_read', 'suggest', 'summary', 'chat'].map((feat) => {
           const m = metrics?.[feat] || {
             total: 0,
             accepted: 0,

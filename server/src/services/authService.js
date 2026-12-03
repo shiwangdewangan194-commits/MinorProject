@@ -53,6 +53,28 @@ const DEGRADED_DEMO_ACCOUNTS = {
       zone: 'Central Zone',
     },
   },
+  officer_neha: {
+    password: () => 'officer123',
+    user: {
+      id: 5,
+      username: 'officer_neha',
+      name: 'Neha Gupta',
+      role: 'officer',
+      badge_no: 'OFF-104',
+      zone: 'East Zone',
+    },
+  },
+  officer_vikram: {
+    password: () => 'officer123',
+    user: {
+      id: 6,
+      username: 'officer_vikram',
+      name: 'Vikram Deshmukh',
+      role: 'officer',
+      badge_no: 'OFF-105',
+      zone: 'West Zone',
+    },
+  },
 };
 
 class AuthService {

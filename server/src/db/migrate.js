@@ -5,6 +5,43 @@ const env = require('../config/env');
 const logger = require('../utils/logger');
 const { seedData } = require('./seed');
 
+// MySQL error codes that mean "this schema change is already in place".
+// A database created from schema.sql already contains the later columns/indexes,
+// so re-running ALTER/CREATE INDEX migrations must not abort the whole migration.
+const ALREADY_APPLIED_ERRNOS = new Set([
+  1060, // ER_DUP_FIELDNAME  - column already exists
+  1061, // ER_DUP_KEYNAME    - index already exists
+]);
+
+/**
+ * Splits a migration file into individual statements (comments removed).
+ * Migration files only contain plain DDL/DML, so splitting on a trailing ';' is safe.
+ */
+function splitSqlStatements(sql) {
+  const withoutComments = sql
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*--/.test(line))
+    .join('\n');
+  return withoutComments
+    .split(/;\s*(?:\r?\n|$)/)
+    .map((stmt) => stmt.trim())
+    .filter(Boolean);
+}
+
+async function runMigrationFile(connection, sql, file) {
+  for (const statement of splitSqlStatements(sql)) {
+    try {
+      await connection.query(statement);
+    } catch (err) {
+      if (ALREADY_APPLIED_ERRNOS.has(err.errno)) {
+        logger.info(`Migration ${file}: skipping already-applied change (${err.message})`);
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 async function migrate() {
   logger.info(`Starting database migration on ${env.DB_HOST}:${env.DB_PORT}...`);
 
@@ -16,7 +53,10 @@ async function migrate() {
       user: env.DB_USER,
       password: env.DB_PASSWORD,
       multipleStatements: true,
+      // Match the application pool (config/db.js): timestamps are written/read as UTC.
+      timezone: '+00:00',
     });
+    await connection.query("SET time_zone = '+00:00'");
 
     // 1. Ensure target database exists
     await connection.query(
@@ -67,16 +107,14 @@ async function migrate() {
       const filePath = path.join(migrationsDir, file);
       const sql = fs.readFileSync(filePath, 'utf8');
 
-      // Execute migration within transaction
-      await connection.beginTransaction();
+      // MySQL DDL auto-commits, so a wrapping transaction cannot roll a migration back.
+      // Statements are run one by one and the version is recorded only after all succeed.
       try {
-        await connection.query(sql);
+        await runMigrationFile(connection, sql, file);
         await connection.query('INSERT INTO `schema_migrations` (`version`) VALUES (?)', [file]);
-        await connection.commit();
         logger.info(`Applied migration: ${file} successfully.`);
         newMigrationsCount++;
       } catch (migrationErr) {
-        await connection.rollback();
         throw new Error(`Failed to apply migration ${file}: ${migrationErr.message}`);
       }
     }
@@ -117,4 +155,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { migrate };
+module.exports = { migrate, splitSqlStatements };

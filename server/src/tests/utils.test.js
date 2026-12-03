@@ -53,7 +53,7 @@ describe('Utility Functions', () => {
   });
 
   describe('Fines Configuration (Rule 1)', () => {
-    test('returns exact server-defined fines', () => {
+    test('returns exact 6 server-defined fines', () => {
       expect(getFineForViolation('Over Speeding')).toBe(1500);
       expect(getFineForViolation('No Seatbelt')).toBe(800);
       expect(getFineForViolation('Drunk Driving')).toBe(5000);

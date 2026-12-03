@@ -42,3 +42,17 @@ All changes were executed on branch `main` starting from baseline snapshot `806d
 - **`client/src/tests/frontendQuality.test.jsx`:** Added Vitest coverage for `useFetch` cancellation, `RequireRole`, `Dashboard` retry recovery, inline form ARIA errors, and Fines/Officers/Reports/AuditLog regressions (19 total frontend tests).
 - **`playwright.config.js`, `e2e/start-prod-server.js`, `e2e/ai-flow.spec.js`, `e2e/responsive-and-csp.spec.js`:** Verified built client under `NODE_ENV=production` strict CSP (`0` CSP errors, `0` page errors) and zero horizontal overflow across `360px`, `768px`, and `1440px` viewports with screenshots archived in `docs/screenshots/`.
 - **`README.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`:** Updated architecture, security, test, benchmark, and `npm audit --omit=dev` documentation.
+
+## Bug-Fix Audit Pass
+
+- **`server/src/db/migrate.js`:** Migrations now run statement-by-statement and tolerate "column/index already exists" (MySQL errno 1060/1061). Databases created from `schema.sql` (which already contains the later columns/indexes) previously failed on `002_archive.sql`. Removed the pointless transaction around auto-committing DDL; the migration connection now uses UTC like the app pool.
+- **`server/src/config/db.js`:** Every pooled connection now sets `time_zone = '+00:00'` so `NOW()` matches the "store UTC" contract; transaction rollback failures no longer mask the original error.
+- **`server/src/repositories/officerRepo.js`:** `FOREIGN_KEY_CHECKS` is always restored after a demo-data reset (even on failure) so a pooled connection is never left with FK checks off. Password-change session invalidation now matches the exact user id (user 1 no longer logs out users 10, 11, ...) and keeps the caller's own session.
+- **`server/src/services/challanService.js` / `auditService.js`:** Bulk-pay audit rows no longer overflow `audit_log.entity_id VARCHAR(100)` (which silently dropped the audit entry for larger batches); `entity_id` is capped defensively.
+- **`server/src/services/finesService.js`:** `is_active: "false"` (string) now really deactivates a fine instead of being coerced to `true`.
+- **`server/src/services/violationService.js`:** Violations can no longer be recorded against an archived vehicle via `vehicle_id`.
+- **`server/src/services/statsService.js`:** CSV timestamps are parsed as UTC and shown in Asia/Kolkata (matching the UI) instead of being read as server-local time.
+- **`server/src/validators/auth.js`:** Non-string passwords are rejected with 400 instead of crashing bcrypt with a 500.
+- **`server/src/db/seed.js`:** Seed hashing no longer blocks the event loop (`bcrypt.hash` instead of `hashSync`).
+- **`client/src/api/http.js`:** A wrong *current password* (HTTP 401 `INVALID_PASSWORD`) no longer force-redirects the user to `/login`; only real session expiry does.
+- **`client/src/utils/format.js` + pages:** Zone-less API timestamps are treated as UTC; Audit Log, Fines and Vehicle summary now use the shared IST formatters.

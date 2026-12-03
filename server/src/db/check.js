@@ -22,6 +22,8 @@ async function checkDatabase() {
       'challans',
       'fines',
       'audit_log',
+      'ai_events',
+      'ai_usage',
       'schema_migrations',
     ];
     console.log('TABLE ROW COUNTS:');

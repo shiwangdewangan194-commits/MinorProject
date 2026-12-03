@@ -237,6 +237,177 @@ function detectUnpaidConcentration(challans) {
   return { flags, notes };
 }
 
+/**
+ * Rule 4: AI Smart Risk Signals (works across both small 5-record and large fleets)
+ * - High-severity unpaid infractions (Drunk Driving or fine >= ₹2,000 unpaid)
+ * - Elevated overall unpaid ratio (> 35% unpaid when total challans >= 3)
+ * - Repeat violation pattern (>= 2 violations on same vehicle if not already flagged in 24h)
+ */
+function detectSmartRiskSignals(vehicles = [], violations = [], challans = [], existingFlags = []) {
+  const flags = [];
+  const vehicleMap = new Map((vehicles || []).map((v) => [v.id, v]));
+  const flaggedVehicleIds = new Set(
+    (existingFlags || [])
+      .filter((f) => f.entity?.kind === 'vehicle')
+      .map((f) => Number(f.entity.id))
+  );
+
+  // 4a. High-severity unpaid challans (e.g. Drunk Driving or high fine >= 2000)
+  for (const ch of challans || []) {
+    const amt = Number(ch.total_amount || 0);
+    if (ch.status === 'unpaid' && amt >= 2000) {
+      const veh = vehicleMap.get(ch.vehicle_id);
+      const label = veh?.plate_no || ch.plate_no || ch.location || `Challan #${ch.id}`;
+      flags.push({
+        type: 'high_severity_unpaid',
+        severity: 'high',
+        entity: veh
+          ? { kind: 'vehicle', id: veh.id, label: veh.plate_no }
+          : { kind: 'zone', id: label, label },
+        numbers: {
+          unpaidAmount: amt,
+          status: 'unpaid',
+        },
+        explanation: `High-severity unpaid challan of ₹${amt.toLocaleString('en-IN')} detected for ${label}. Review recommended. This is a statistical signal, not a finding of wrongdoing.`,
+      });
+    }
+  }
+
+  // 4b. Fleet-wide unpaid ratio alert when >= 3 challans exist and > 35% remain unpaid
+  const totalChallans = (challans || []).length;
+  if (totalChallans >= 3) {
+    const unpaidList = (challans || []).filter((c) => c.status === 'unpaid');
+    const unpaidPct = (unpaidList.length / totalChallans) * 100;
+    const unpaidAmount = unpaidList.reduce((acc, c) => acc + Number(c.total_amount || 0), 0);
+    if (unpaidPct > 35) {
+      flags.push({
+        type: 'unpaid_ratio_alert',
+        severity: unpaidPct >= 60 ? 'high' : 'medium',
+        entity: {
+          kind: 'zone',
+          id: 'Fleet Collection',
+          label: 'Active Fleet Dues',
+        },
+        numbers: {
+          totalChallans,
+          unpaidChallans: unpaidList.length,
+          unpaidPercent: Number(unpaidPct.toFixed(1)),
+          unpaidAmount,
+        },
+        explanation: `${unpaidPct.toFixed(1)}% of active challans (${unpaidList.length} of ${totalChallans}) are currently unpaid. Review recommended. This is a statistical signal, not a finding of wrongdoing.`,
+      });
+    }
+  }
+
+  // 4c. Repeat offender signal (>= 2 total violations) for vehicles not already flagged by 24h spike
+  const countByVehicle = new Map();
+  for (const viol of violations || []) {
+    countByVehicle.set(viol.vehicle_id, (countByVehicle.get(viol.vehicle_id) || 0) + 1);
+  }
+  for (const [vid, count] of countByVehicle.entries()) {
+    if (count >= 2 && !flaggedVehicleIds.has(Number(vid))) {
+      const veh = vehicleMap.get(vid) || { id: vid, plate_no: `Vehicle #${vid}` };
+      flags.push({
+        type: 'repeat_offender_signal',
+        severity: 'low',
+        entity: { kind: 'vehicle', id: veh.id, label: veh.plate_no },
+        numbers: { totalViolations: count },
+        explanation: `Vehicle ${veh.plate_no} has accumulated ${count} violations in the selected period. Review recommended. This is a statistical signal, not a finding of wrongdoing.`,
+      });
+    }
+  }
+
+  return flags;
+}
+
+/**
+ * Compute an AI Risk Score (0-100) and plain-language recommendation for a single vehicle.
+ */
+function computeVehicleRiskScore(vehicle, violations = [], challans = [], now = new Date()) {
+  const totalViolations = violations.length;
+  const unpaidChallans = challans.filter((c) => c.status === 'unpaid');
+  const unpaidCount = unpaidChallans.length;
+  const unpaidAmount = unpaidChallans.reduce((s, c) => s + Number(c.total_amount || 0), 0);
+
+  const ms24h = 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  const recent24h = violations.filter((v) => {
+    const t = new Date(v.created_at).getTime();
+    return !Number.isNaN(t) && nowMs - t >= 0 && nowMs - t <= ms24h;
+  }).length;
+
+  const highSeverityCount = violations.filter((v) =>
+    ['Drunk Driving', 'Over Speeding'].includes(v.violation_type)
+  ).length;
+
+  let score = 10; // Base baseline for registered vehicle
+  score += Math.min(35, totalViolations * 12);
+  score += Math.min(25, unpaidCount * 15);
+  score += Math.min(20, highSeverityCount * 15);
+  score += recent24h >= 2 ? 15 : recent24h === 1 ? 5 : 0;
+  score = Math.min(100, Math.max(0, Math.round(score)));
+
+  let level = 'Low';
+  if (score >= 75) level = 'Critical';
+  else if (score >= 50) level = 'High';
+  else if (score >= 25) level = 'Moderate';
+
+  const factors = [];
+  if (totalViolations === 0) {
+    factors.push('Clean record with zero violations logged.');
+  } else {
+    factors.push(`${totalViolations} recorded violation(s) on file.`);
+  }
+  if (recent24h >= 2) {
+    factors.push(`${recent24h} violations occurred in the last 24 hours (burst spike).`);
+  }
+  if (highSeverityCount > 0) {
+    factors.push(`${highSeverityCount} high-severity offense(s) (Over Speeding / Drunk Driving).`);
+  }
+  if (unpaidCount > 0) {
+    factors.push(
+      `${unpaidCount} unpaid challan(s) totaling ₹${unpaidAmount.toLocaleString('en-IN')}.`
+    );
+  } else if (totalViolations > 0) {
+    factors.push('All issued challans have been settled.');
+  }
+
+  let recommendation = 'Standard monitoring; no immediate action required.';
+  if (level === 'Critical') {
+    recommendation =
+      'Flag for immediate field intercept and mandatory settlement of pending high-value dues.';
+  } else if (level === 'High') {
+    recommendation = 'Prioritize follow-up notice for pending dues and monitor corridor sightings.';
+  } else if (level === 'Moderate') {
+    recommendation = 'Send automated payment reminder if dues remain open.';
+  }
+
+  const explanation =
+    totalViolations === 0
+      ? `Score ${score}/100 (${level}): No prior citations or open dues recorded.`
+      : `Score ${score}/100 (${level}) derived from ${totalViolations} violation(s), ${recent24h} recent 24h incident(s), ${highSeverityCount} serious offense(s), and ${unpaidCount} unpaid challan(s).`;
+
+  return {
+    vehicleId: vehicle?.id || null,
+    plateNo: vehicle?.plate_no || null,
+    score,
+    level,
+    factors,
+    explanation,
+    recommendation,
+    disclaimer:
+      'Administrative risk indicator based on historical enforcement records, not proof of wrongdoing.',
+    calculatedAt: now.toISOString(),
+    metrics: {
+      totalViolations,
+      recent24h,
+      highSeverityCount,
+      unpaidCount,
+      unpaidAmount,
+    },
+  };
+}
+
 function analyzeAnomalies({
   vehicles = [],
   violations = [],
@@ -247,9 +418,11 @@ function analyzeAnomalies({
   const r1 = detectVehicleSpikes(vehicles, violations, now);
   const r2 = detectOfficerOutliers(officers, challans, now);
   const r3 = detectUnpaidConcentration(challans);
+  const baseFlags = [...r1.flags, ...r2.flags, ...r3.flags];
+  const r4Flags = detectSmartRiskSignals(vehicles, violations, challans, baseFlags);
 
   const severityOrder = { high: 0, medium: 1, low: 2 };
-  const flags = [...r1.flags, ...r2.flags, ...r3.flags].sort(
+  const flags = [...baseFlags, ...r4Flags].sort(
     (a, b) => (severityOrder[a.severity] ?? 3) - (severityOrder[b.severity] ?? 3)
   );
   const notes = [...r1.notes, ...r2.notes, ...r3.notes];
@@ -266,5 +439,7 @@ module.exports = {
   detectVehicleSpikes,
   detectOfficerOutliers,
   detectUnpaidConcentration,
+  detectSmartRiskSignals,
+  computeVehicleRiskScore,
   analyzeAnomalies,
 };

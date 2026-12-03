@@ -6,7 +6,8 @@ import { Skeleton } from '../components/Skeleton';
 import { ErrorState } from '../components/ErrorState';
 import { ReportKpiRow } from '../components/reports/ReportKpiRow';
 import { ReportChartsGrid } from '../components/reports/ReportChartsGrid';
-import { Download, Calendar } from 'lucide-react';
+import { openAiCopilot } from '../components/ai/AiChatbotWidget';
+import { Download, Calendar, Sparkles, Bot } from 'lucide-react';
 
 function formatDateInput(d) {
   return d.toISOString().split('T')[0];
@@ -179,6 +180,31 @@ export function Reports() {
         <ErrorState title="Unable to load report analytics" error={error} onRetry={refetch} />
       ) : (
         <>
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-violet-50/70 via-white to-amber-50/60 dark:from-navy-900 dark:via-surface-card dark:to-slate-900 border border-violet-200/70 dark:border-violet-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-800 dark:text-violet-300">
+                <Sparkles className="w-4 h-4 text-violet-500" />
+                <span>AI Report Intelligence</span>
+              </div>
+              <p className="text-xs sm:text-sm text-content">
+                Collection rate stands at <strong>{collectionRate}%</strong> across{' '}
+                <strong>{(revenue.paidCount || 0) + (revenue.unpaidCount || 0)}</strong> citation(s)
+                {violationsByType[0]
+                  ? `, led by ${violationsByType[0].type} (${violationsByType[0].count} cases)`
+                  : ''}
+                .
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openAiCopilot('Summarize traffic status')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold shrink-0 transition"
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span>Analyze with AI Copilot</span>
+            </button>
+          </div>
+
           <ReportKpiRow revenue={revenue} collectionRate={collectionRate} />
           <ReportChartsGrid
             showTable={showTable}

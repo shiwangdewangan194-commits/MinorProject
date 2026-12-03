@@ -17,9 +17,7 @@ export function NotFound() {
           <span className="font-mono font-bold text-xs uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3 py-1 rounded-full">
             Error 404 • Destination Not Found
           </span>
-          <h1 className="text-2xl font-bold text-content tracking-tight">
-            Off-Route Navigation
-          </h1>
+          <h1 className="text-2xl font-bold text-content tracking-tight">Off-Route Navigation</h1>
           <p className="text-xs sm:text-sm text-content-muted leading-relaxed">
             The regulatory resource or page you requested does not exist, has been reassigned, or is
             restricted under your active authority level.

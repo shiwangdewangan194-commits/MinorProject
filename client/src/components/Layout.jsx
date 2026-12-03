@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { DbStatusBanner } from './DbStatusBanner';
+import { AiChatbotWidget } from './ai/AiChatbotWidget';
 import { pageVariants } from '../utils/motion';
 
 const routeTitles = {
@@ -70,6 +71,9 @@ export function Layout() {
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Global Floating AI Copilot Chatbot */}
+      <AiChatbotWidget />
     </div>
   );
 }

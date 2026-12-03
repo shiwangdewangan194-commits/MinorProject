@@ -7,7 +7,7 @@ import { Modal } from '../components/Modal';
 import { Skeleton } from '../components/Skeleton';
 import { ErrorState } from '../components/ErrorState';
 import { EmptyState } from '../components/EmptyState';
-import { formatINR } from '../utils/format';
+import { formatINR, formatDate } from '../utils/format';
 import toast from 'react-hot-toast';
 import { Edit2, CheckCircle2, AlertOctagon, ShieldAlert } from 'lucide-react';
 
@@ -191,7 +191,7 @@ export function Fines() {
                           )}
                         </td>
                         <td className="px-5 py-4 text-xs text-content-muted">
-                          {updatedAt ? new Date(updatedAt).toLocaleDateString() : 'Initial Seed'}
+                          {updatedAt ? formatDate(updatedAt) : 'Initial Seed'}
                         </td>
                         <td className="px-5 py-4 text-right">
                           <button

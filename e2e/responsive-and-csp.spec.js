@@ -10,7 +10,10 @@ const VIEWPORTS = [
 ];
 
 const PAGES_TO_VERIFY = [
-  { path: '/dashboard', marker: /Real-time municipal traffic enforcement/i },
+  {
+    path: '/dashboard',
+    marker: /AI-powered municipal traffic enforcement|Real-time municipal traffic enforcement/i,
+  },
   { path: '/vehicles', marker: /Vehicle Registry/i },
   { path: '/violations', marker: /Violations & Penalty Issuance/i },
   { path: '/challans', marker: /Challans & Revenue Management/i },
@@ -73,7 +76,11 @@ test.describe('Production CSP Compliance & Multi-Viewport Responsive Layout', ()
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto('/dashboard', { waitUntil: 'networkidle' });
-      await expect(page.getByText(/Real-time municipal traffic enforcement/i)).toBeVisible();
+      await expect(
+        page.getByText(
+          /AI-powered municipal traffic enforcement|Real-time municipal traffic enforcement/i
+        )
+      ).toBeVisible();
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth

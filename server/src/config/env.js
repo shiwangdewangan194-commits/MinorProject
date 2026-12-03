@@ -61,6 +61,12 @@ const env = {
   DB_USER: process.env.DB_USER,
   DB_PASSWORD: process.env.DB_PASSWORD || '',
   DB_NAME: process.env.DB_NAME,
+  get DB_SSL() {
+    return process.env.DB_SSL === 'true';
+  },
+  get DB_SSL_REJECT_UNAUTHORIZED() {
+    return process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false';
+  },
 
   get CLIENT_ORIGIN() {
     return process.env.CLIENT_ORIGIN || '';
@@ -110,6 +116,9 @@ const env = {
   get AI_SUMMARY_RATE_LIMIT() {
     return parseIntBounded(process.env.AI_SUMMARY_RATE_LIMIT, 30, 1);
   },
+  get AI_CHAT_RATE_LIMIT() {
+    return parseIntBounded(process.env.AI_CHAT_RATE_LIMIT, 60, 1);
+  },
   get DEBUG_TESTS() {
     return process.env.DEBUG_TESTS === 'true';
   },
@@ -118,12 +127,17 @@ const env = {
     if (process.env.COOKIE_SECURE === 'false') return false;
     return this.isProduction;
   },
+  get COOKIE_SAME_SITE() {
+    const val = (process.env.COOKIE_SAME_SITE || '').trim().toLowerCase();
+    if (val === 'none' || val === 'strict' || val === 'lax') return val;
+    return 'lax';
+  },
   SESSION_COOKIE_NAME: 'connect.sid',
   getSessionCookieOptions() {
     return {
       httpOnly: true,
       secure: this.COOKIE_SECURE,
-      sameSite: 'lax',
+      sameSite: this.COOKIE_SAME_SITE,
       path: '/',
       maxAge: 8 * 60 * 60 * 1000,
     };
@@ -132,7 +146,7 @@ const env = {
     return {
       httpOnly: true,
       secure: this.COOKIE_SECURE,
-      sameSite: 'lax',
+      sameSite: this.COOKIE_SAME_SITE,
       path: '/',
     };
   },

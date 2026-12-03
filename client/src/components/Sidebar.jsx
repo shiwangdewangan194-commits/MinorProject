@@ -12,11 +12,13 @@ import {
   Sliders,
   FileText,
   Sparkles,
+  Bot,
   LogOut,
   X,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import { openAiCopilot } from './ai/AiChatbotWidget';
 
 const NAV_GROUPS = [
   {
@@ -94,8 +96,10 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }) {
           </div>
           {!collapsed && (
             <div className="truncate">
-              <h1 className="text-base font-bold text-white tracking-tight leading-tight">TMS</h1>
-              <p className="text-xs text-slate-400 font-medium">Traffic Console</p>
+              <h1 className="text-base font-bold text-white tracking-tight leading-tight">
+                TMS AI
+              </h1>
+              <p className="text-xs text-amber-400 font-medium">Intelligent Console</p>
             </div>
           )}
         </div>
@@ -172,7 +176,20 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }) {
         })}
       </div>
 
-      <div className="p-3 border-t border-navy-800">
+      <div className="p-3 border-t border-navy-800 space-y-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            onCloseMobile?.();
+            openAiCopilot();
+          }}
+          aria-label="Open AI Copilot"
+          className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-amber-400/15 text-amber-300 hover:bg-amber-400/25 hover:text-amber-200 transition"
+        >
+          <Bot className="w-5 h-5 text-amber-400 shrink-0" />
+          {!collapsed && <span>AI Copilot Chat</span>}
+        </button>
+
         <button
           type="button"
           onClick={handleLogout}

@@ -5,6 +5,7 @@ const OfficerRepository = require('../repositories/officerRepo');
 const { validatePasswordStrength } = require('../validators/common');
 const AppError = require('../utils/appError');
 const AuditService = require('./auditService');
+const { invalidateAiCaches } = require('./aiService');
 
 class OfficerService {
   /**
@@ -143,7 +144,10 @@ class OfficerService {
   /**
    * Change password for authenticated user
    */
-  static async changePassword({ userId, currentPassword, newPassword }, actor = null) {
+  static async changePassword(
+    { userId, currentPassword, newPassword, currentSessionId = null },
+    actor = null
+  ) {
     if (!currentPassword || !newPassword) {
       throw AppError.badRequest(
         'Both current password and new password are required.',
@@ -175,7 +179,7 @@ class OfficerService {
     await OfficerRepository.updatePasswordHash(userId, newHash);
 
     try {
-      await OfficerRepository.deleteUserSessions(userId);
+      await OfficerRepository.deleteUserSessions(userId, currentSessionId);
     } catch {
       // In-memory or custom session store fallback
     }
@@ -222,6 +226,8 @@ class OfficerService {
           details: { initiatedBy: actor.username },
         });
       }
+
+      invalidateAiCaches();
 
       return {
         success: true,

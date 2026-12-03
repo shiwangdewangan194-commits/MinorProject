@@ -1,9 +1,13 @@
 const sharp = require('sharp');
-const { getDbStatus } = require('../config/db');
+const db = require('../config/db');
 const env = require('../config/env');
 const AiRepository = require('../repositories/aiRepo');
+const FinesService = require('./finesService');
+const { getCachedFinesList } = require('../config/fines');
+const { normalisePlate } = require('../utils/plate');
+const AppError = require('../utils/appError');
 const { AiError, getConfig } = require('../ai/provider');
-const { analyzeAnomalies } = require('../ai/anomaly');
+const { analyzeAnomalies, computeVehicleRiskScore } = require('../ai/anomaly');
 const logger = require('../utils/logger');
 
 // In-memory caches & fallback usage counters (used if DB is temporarily unavailable)
@@ -104,7 +108,7 @@ async function checkAndIncrementMonthlyUsage(userId) {
     );
   }
 
-  if (!getDbStatus() || env.isTest) {
+  if (!db.getDbStatus() || env.isTest) {
     const key = `${userId}:${month}`;
     const current = memoryMonthlyUsage.get(key) || 0;
     if (current >= monthlyLimit) {
@@ -150,7 +154,7 @@ async function checkAndIncrementMonthlyUsage(userId) {
  */
 async function logAiEvent({ type, userId, outcome, confidence = null, suggestedType = null }) {
   if (!userId || !type || !outcome) return;
-  if (!getDbStatus() || env.isTest) {
+  if (!db.getDbStatus() || env.isTest) {
     return;
   }
   try {
@@ -175,7 +179,7 @@ async function logAiEvent({ type, userId, outcome, confidence = null, suggestedT
  * Pure helper to compute per-feature AI accuracy metrics from event rows.
  */
 function computeMetricsFromRows(rows = []) {
-  const features = ['plate_read', 'suggest', 'summary'];
+  const features = ['plate_read', 'suggest', 'summary', 'chat'];
   const metrics = {};
 
   for (const feat of features) {
@@ -270,6 +274,108 @@ function clearAiCachesForTest() {
   summaryCache = { data: null, expiresAt: 0 };
 }
 
+function invalidateAiCaches() {
+  insightsCacheByDays.clear();
+  summaryCache = { data: null, expiresAt: 0 };
+}
+
+function extractPlateHint(message) {
+  const match = String(message || '').match(
+    /\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{1,4})\b/
+  );
+  if (!match) return null;
+  const res = normalisePlate(match[0]);
+  return res.valid ? res.plate : null;
+}
+
+async function getVehicleRiskProfile(vehicleId) {
+  const data = await AiRepository.getVehicleRiskSourceData(vehicleId);
+  if (!data) {
+    throw AppError.notFound('Vehicle not found.', 'NOT_FOUND');
+  }
+  return computeVehicleRiskScore(data.vehicle, data.violations, data.challans);
+}
+
+async function buildChatContext({ userRole = 'officer', message = '' } = {}) {
+  const queriedPlate = extractPlateHint(message);
+
+  let fines = [];
+  if (db.getDbStatus()) {
+    try {
+      fines = await FinesService.listFines();
+    } catch {
+      fines = getCachedFinesList();
+    }
+  } else {
+    fines = getCachedFinesList();
+  }
+
+  const base = {
+    userRole,
+    queriedPlate,
+    fines: fines.map((f) => ({
+      violation_type: f.violation_type,
+      amount: Number(f.amount),
+      is_active: Boolean(f.is_active),
+    })),
+    kpis: {
+      totalVehicles: 0,
+      totalViolations: 0,
+      todayViolations: 0,
+      paidChallans: 0,
+      unpaidChallans: 0,
+      revenueCollected: 0,
+      todayCollection: 0,
+      pendingDues: 0,
+    },
+    unpaidChallans: [],
+    recentViolations: [],
+    topViolations: [],
+    repeatedVehicles: [],
+    unpaidZones: [],
+    matchedVehicle: null,
+    anomalies: { flags: [] },
+  };
+
+  if (!db.getDbStatus()) {
+    return base;
+  }
+
+  try {
+    const [snapshot, anomalyResult] = await Promise.all([
+      AiRepository.getChatContextSnapshot({ plateHint: queriedPlate }),
+      getAnomalyInsights({ days: 30 }).catch(() => ({ flags: [] })),
+    ]);
+
+    let matchedVehicleSummary = null;
+    if (snapshot.matchedVehicle) {
+      const { vehicle, violations, challans } = snapshot.matchedVehicle;
+      const risk = computeVehicleRiskScore(vehicle, violations, challans);
+      matchedVehicleSummary = {
+        vehicle,
+        totalViolations: violations.length,
+        unpaidChallans: challans.filter((c) => c.status === 'unpaid'),
+        risk,
+      };
+    }
+
+    return {
+      ...base,
+      kpis: snapshot.kpis || base.kpis,
+      unpaidChallans: snapshot.unpaidChallans || [],
+      recentViolations: snapshot.recentViolations || [],
+      topViolations: snapshot.topViolations || [],
+      repeatedVehicles: snapshot.repeatedVehicles || [],
+      unpaidZones: userRole === 'admin' ? snapshot.unpaidZones || [] : [],
+      matchedVehicle: matchedVehicleSummary,
+      anomalies: { flags: (anomalyResult?.flags || []).slice(0, 5) },
+    };
+  } catch (err) {
+    logger.warn('Failed to build full AI chat DB context; using fallback', { code: err.code });
+    return base;
+  }
+}
+
 module.exports = {
   detectImageMimeFromMagicBytes,
   stripExifAndNormalize,
@@ -282,4 +388,8 @@ module.exports = {
   getCachedSummary,
   setCachedSummary,
   clearAiCachesForTest,
+  invalidateAiCaches,
+  extractPlateHint,
+  getVehicleRiskProfile,
+  buildChatContext,
 };
