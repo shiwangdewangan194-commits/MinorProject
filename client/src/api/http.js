@@ -1,4 +1,4 @@
-import axios from 'axios';
+﻿import axios from 'axios';
 
 let currentCsrfToken = null;
 let onDbUnavailableCallback = null;
@@ -119,7 +119,7 @@ export function registerDbStatusListener(callback) {
   onDbUnavailableCallback = callback;
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+const API_BASE_URL = 'https://tms-ai-backend.onrender.com/api';
 
 export { API_BASE_URL };
 
@@ -182,3 +182,4 @@ http.interceptors.response.use(
 );
 
 export default http;
+
