@@ -1,3 +1,4 @@
+
 const { GoogleGenAI } = require('@google/genai');
 const env = require('../config/env');
 const AppError = require('../utils/appError');
@@ -24,15 +25,19 @@ function getConfig() {
 
 function isAiConfigured() {
   const { provider, apiKey } = getConfig();
+
   if (provider === 'mock' || provider === 'local') {
     return true;
   }
+
   if (!provider && !apiKey) {
     return false;
   }
+
   if (provider && !apiKey) {
     return false;
   }
+
   return Boolean(apiKey);
 }
 
@@ -41,36 +46,21 @@ function isGeminiConfigured() {
   return Boolean(apiKey) && (provider === 'gemini' || !provider);
 }
 
-async function withTransientRetry(fn, { retries = 1, delayMs = 500 } = {}) {
-  let lastError;
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      lastError = err;
-      const mapped = mapProviderError(err);
-      const retryable = mapped.code === 'AI_TIMEOUT' || mapped.code === 'AI_PROVIDER_ERROR';
-      if (!retryable || attempt === retries) {
-        throw mapped;
-      }
-      await new Promise((r) => setTimeout(r, delayMs));
-    }
-  }
-  throw lastError;
-}
-
-let customProviderOverride = null;
-
-function setProviderForTest(providerInstance) {
-  customProviderOverride = providerInstance || null;
-}
-
-function mapProviderError(err, fallbackMessage = 'AI service is temporarily unavailable.') {
+function mapProviderError(
+  err,
+  fallbackMessage = 'AI service is temporarily unavailable.'
+) {
   if (err instanceof AiError) {
     return err;
   }
 
-  const status = Number(err?.status || err?.statusCode || err?.response?.status || 0);
+  const status = Number(
+    err?.status ||
+    err?.statusCode ||
+    err?.response?.status ||
+    0
+  );
+
   const codeStr = String(err?.code || err?.name || '').toUpperCase();
   const msg = String(err?.message || '');
 
@@ -122,8 +112,77 @@ function mapProviderError(err, fallbackMessage = 'AI service is temporarily unav
   return new AiError('AI_PROVIDER_ERROR', fallbackMessage, 502);
 }
 
+// Safe provider diagnostics. Never log API keys.
+function getSafeProviderErrorDetails(err) {
+  const providerStatus = Number(
+    err?.status ||
+    err?.statusCode ||
+    err?.response?.status ||
+    err?.error?.code ||
+    0
+  );
+
+  const providerCode = String(
+    err?.code ||
+    err?.error?.status ||
+    err?.name ||
+    'UNKNOWN'
+  ).slice(0, 100);
+
+  let providerMessage = String(
+    err?.response?.data?.error?.message ||
+    err?.error?.message ||
+    err?.message ||
+    'Unknown provider error'
+  );
+
+  providerMessage = providerMessage
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, '[REDACTED]')
+    .replace(/key=[^&\s]+/gi, 'key=[REDACTED]')
+    .slice(0, 300);
+
+  return {
+    providerStatus: providerStatus || null,
+    providerCode,
+    providerMessage,
+  };
+}
+
+async function withTransientRetry(fn, { retries = 1, delayMs = 500 } = {}) {
+  let lastError;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastError = err;
+
+      const mapped = mapProviderError(err);
+
+      const retryable =
+        mapped.code === 'AI_TIMEOUT' ||
+        mapped.code === 'AI_PROVIDER_ERROR';
+
+      if (!retryable || attempt === retries) {
+        throw mapped;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  throw lastError;
+}
+
+let customProviderOverride = null;
+
+function setProviderForTest(providerInstance) {
+  customProviderOverride = providerInstance || null;
+}
+
 function withTimeout(promise, ms = REQUEST_TIMEOUT_MS) {
   let timer;
+
   const timeoutPromise = new Promise((_, reject) => {
     timer = setTimeout(() => {
       reject(
@@ -135,26 +194,37 @@ function withTimeout(promise, ms = REQUEST_TIMEOUT_MS) {
       );
     }, ms);
   });
-  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+
+  return Promise.race([promise, timeoutPromise]).finally(() =>
+    clearTimeout(timer)
+  );
 }
 
 function parseJsonStrict(text) {
   if (typeof text !== 'string' || !text.trim()) {
-    throw new AiError('AI_BAD_RESPONSE', 'AI returned an empty or invalid response.', 422);
+    throw new AiError(
+      'AI_BAD_RESPONSE',
+      'AI returned an empty or invalid response.',
+      422
+    );
   }
+
   let cleaned = text.trim();
-  // Strip optional markdown code fences if a model adds them despite JSON mode
+
   if (cleaned.startsWith('```')) {
     cleaned = cleaned
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '')
       .trim();
   }
+
   try {
     const parsed = JSON.parse(cleaned);
+
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('Expected JSON object');
     }
+
     return parsed;
   } catch {
     throw new AiError(
@@ -170,6 +240,7 @@ class MockProvider {
     const marker = Buffer.isBuffer(imageBuffer)
       ? imageBuffer.toString('utf8', 0, Math.min(imageBuffer.length, 512))
       : '';
+
     if (marker.includes('MOCK_BAD_JSON')) {
       throw new AiError(
         'AI_BAD_RESPONSE',
@@ -177,32 +248,57 @@ class MockProvider {
         422
       );
     }
+
     if (marker.includes('MOCK_TIMEOUT')) {
-      throw new AiError('AI_TIMEOUT', 'AI request timed out after 15 seconds.', 504);
+      throw new AiError(
+        'AI_TIMEOUT',
+        'AI request timed out after 15 seconds.',
+        504
+      );
     }
+
     if (marker.includes('MOCK_PROVIDER_ERROR')) {
-      throw new AiError('AI_PROVIDER_ERROR', 'AI service is temporarily unavailable.', 502);
+      throw new AiError(
+        'AI_PROVIDER_ERROR',
+        'AI service is temporarily unavailable.',
+        502
+      );
     }
+
     if (marker.includes('MOCK_INVALID_PLATE')) {
       return { rawText: 'XYZ-NOT-VALID', confidence: 0.91 };
     }
+
     if (marker.includes('MOCK_LOW_CONFIDENCE')) {
       return { rawText: 'KA-01-AB-1234', confidence: 0.45 };
     }
+
     if (marker.includes('MOCK_UNREGISTERED_PLATE')) {
       return { rawText: 'GJ-05-XY-9999', confidence: 0.93 };
     }
+
     return { rawText: 'KA-01-AB-1234', confidence: 0.94 };
   }
 
   async suggestViolation(description, allowedTypes = []) {
     const text = String(description || '').toLowerCase();
+
     if (text.includes('__bad_response__')) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an unreadable format.', 422);
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an unreadable format.',
+        422
+      );
     }
+
     if (text.includes('__timeout__')) {
-      throw new AiError('AI_TIMEOUT', 'AI request timed out after 15 seconds.', 504);
+      throw new AiError(
+        'AI_TIMEOUT',
+        'AI request timed out after 15 seconds.',
+        504
+      );
     }
+
     if (text.includes('__unknown_type__')) {
       return {
         violationType: 'Alien Spacecraft Violation',
@@ -210,6 +306,7 @@ class MockProvider {
         reason: 'Mocked unknown violation type',
       };
     }
+
     if (text.includes('__high_fine__')) {
       return {
         violationType: allowedTypes.includes('Over Speeding')
@@ -255,7 +352,10 @@ class MockProvider {
     ];
 
     for (const rule of rules) {
-      if (rule.keywords.some((kw) => text.includes(kw)) && allowedTypes.includes(rule.type)) {
+      if (
+        rule.keywords.some((kw) => text.includes(kw)) &&
+        allowedTypes.includes(rule.type)
+      ) {
         return {
           violationType: rule.type,
           confidence: 0.89,
@@ -283,6 +383,7 @@ class MockProvider {
     } = aggregates || {};
 
     const topType = topViolations[0]?.type || 'Signal Jump';
+
     return {
       summary: `The system currently tracks ${totalVehicles} vehicles with ${totalViolations} recorded violations (${paidChallans} paid, ${unpaidChallans} unpaid). Total collected revenue stands at ₹${Number(revenueCollected).toLocaleString('en-IN')}, with ${topType} being the most frequent infraction. Enforcement activity is highest around ${topZone}, where follow-up on pending challans is recommended.`,
     };
@@ -301,36 +402,53 @@ class MockProvider {
     const recentViolations = Array.isArray(liveContext.recentViolations)
       ? liveContext.recentViolations
       : [];
-    const topViolations = Array.isArray(liveContext.topViolations) ? liveContext.topViolations : [];
+    const topViolations = Array.isArray(liveContext.topViolations)
+      ? liveContext.topViolations
+      : [];
     const repeatedVehicles = Array.isArray(liveContext.repeatedVehicles)
       ? liveContext.repeatedVehicles
       : [];
-    const unpaidZones = Array.isArray(liveContext.unpaidZones) ? liveContext.unpaidZones : [];
+    const unpaidZones = Array.isArray(liveContext.unpaidZones)
+      ? liveContext.unpaidZones
+      : [];
     const anomalies = liveContext.anomalies || { flags: [] };
 
     if (lower.includes('__bad_response__')) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an unreadable format.', 422);
-    }
-    if (lower.includes('__timeout__')) {
-      throw new AiError('AI_TIMEOUT', 'AI request timed out after 15 seconds.', 504);
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an unreadable format.',
+        422
+      );
     }
 
-    // 1. Specific vehicle plate lookup
+    if (lower.includes('__timeout__')) {
+      throw new AiError(
+        'AI_TIMEOUT',
+        'AI request timed out after 15 seconds.',
+        504
+      );
+    }
+
     if (matchedVehicle) {
       const v = matchedVehicle.vehicle;
       const risk = matchedVehicle.risk;
       const unpaidList = matchedVehicle.unpaidChallans || [];
-      const unpaidTotal = unpaidList.reduce((s, c) => s + Number(c.total_amount || 0), 0);
+      const unpaidTotal = unpaidList.reduce(
+        (sum, c) => sum + Number(c.total_amount || 0),
+        0
+      );
 
       const lines = [
         `**Vehicle ${v.plate_no}** (${v.vehicle_type}${v.vehicle_model ? ` • ${v.vehicle_model}` : ''}) belongs to **${v.owner_name}**.`,
         `• Violations on record: **${matchedVehicle.totalViolations}** | Unpaid challans: **${unpaidList.length}** (₹${unpaidTotal.toLocaleString('en-IN')})`,
       ];
+
       if (risk) {
         lines.push(
           `• AI Risk Score: **${risk.score}/100 (${risk.level})** — ${risk.recommendation}`
         );
       }
+
       return {
         reply: lines.join('\n'),
         suggestedActions: [
@@ -345,7 +463,6 @@ class MockProvider {
       };
     }
 
-    // Mentioned a plate that was not found in DB
     if (liveContext.queriedPlate && !matchedVehicle) {
       return {
         reply: `No registered vehicle was found for plate **${liveContext.queriedPlate}**. You can register it in the Vehicle Registry first before issuing a citation.`,
@@ -353,40 +470,59 @@ class MockProvider {
           { label: 'Register Vehicle', route: '/vehicles' },
           { label: 'View All Vehicles', route: '/vehicles' },
         ],
-        quickFollowUps: ['Show dashboard summary', 'What are the fine rates?'],
+        quickFollowUps: [
+          'Show dashboard summary',
+          'What are the fine rates?',
+        ],
       };
     }
 
-    // 2. Fines schedule / tariff inquiry
     if (
-      /fine|tariff|penalty|penalties|rate|how much|cost|helmet|seatbelt|drunk|speed|signal/i.test(
-        lower
-      ) &&
+      /fine|tariff|penalty|penalties|rate|how much|cost|helmet|seatbelt|drunk|speed|signal/i.test(lower) &&
       !/unpaid|pending|due|revenue|summary|status/i.test(lower)
     ) {
-      const matchedFine = fines.find((f) => lower.includes(String(f.violation_type).toLowerCase()));
+      const matchedFine = fines.find((f) =>
+        lower.includes(String(f.violation_type).toLowerCase())
+      );
+
       if (matchedFine) {
         return {
           reply: `The statutory fine for **${matchedFine.violation_type}** is **₹${Number(matchedFine.amount).toLocaleString('en-IN')}** (${matchedFine.is_active ? 'Active' : 'Suspended'}). Server-side enforcement ensures this rate is always applied automatically.`,
           suggestedActions: [
             { label: 'Book Violation', route: '/violations' },
-            ...(role === 'admin' ? [{ label: 'Fines Schedule', route: '/fines' }] : []),
+            ...(role === 'admin'
+              ? [{ label: 'Fines Schedule', route: '/fines' }]
+              : []),
           ],
-          quickFollowUps: ['List all fine rates', 'Show unpaid challans'],
+          quickFollowUps: [
+            'List all fine rates',
+            'Show unpaid challans',
+          ],
         };
       }
 
-      // Check if user is describing an incident to classify
       const suggestion = await this.suggestViolation(
         text,
         fines.filter((f) => f.is_active).map((f) => f.violation_type)
       );
-      if (suggestion?.violationType && !/list|all|rate|schedule|what are/i.test(lower)) {
-        const fineObj = fines.find((f) => f.violation_type === suggestion.violationType);
+
+      if (
+        suggestion?.violationType &&
+        !/list|all|rate|schedule|what are/i.test(lower)
+      ) {
+        const fineObj = fines.find(
+          (f) => f.violation_type === suggestion.violationType
+        );
+
         return {
           reply: `Based on your description, the AI recommends classifying this as **${suggestion.violationType}** (Statutory Fine: **₹${Number(fineObj?.amount || 0).toLocaleString('en-IN')}**).\nReason: ${suggestion.reason}`,
-          suggestedActions: [{ label: 'Open Violations Form', route: '/violations' }],
-          quickFollowUps: ['List all fine rates', 'Show unpaid challans'],
+          suggestedActions: [
+            { label: 'Open Violations Form', route: '/violations' },
+          ],
+          quickFollowUps: [
+            'List all fine rates',
+            'Show unpaid challans',
+          ],
         };
       }
 
@@ -403,29 +539,42 @@ class MockProvider {
           : 'No active statutory fines are currently loaded.',
         suggestedActions: [
           { label: 'Issue Violation', route: '/violations' },
-          ...(role === 'admin' ? [{ label: 'Manage Fines', route: '/fines' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'Manage Fines', route: '/fines' }]
+            : []),
         ],
-        quickFollowUps: ['Show unpaid challans', 'Summarize traffic status'],
+        quickFollowUps: [
+          'Show unpaid challans',
+          'Summarize traffic status',
+        ],
       };
     }
 
-    // 2.5 Zone with most unpaid challans
     if (/zone|area|corridor|where.*unpaid|most unpaid/i.test(lower)) {
       if (role !== 'admin') {
         return {
           reply:
             'Zone-level unpaid concentration analytics are restricted to Supervisor Admins. You can view individual pending challans on the Challans page.',
-          suggestedActions: [{ label: 'Open Challans', route: '/challans' }],
-          quickFollowUps: ['Show all unpaid challans', 'Summarize traffic status'],
+          suggestedActions: [
+            { label: 'Open Challans', route: '/challans' },
+          ],
+          quickFollowUps: [
+            'Show all unpaid challans',
+            'Summarize traffic status',
+          ],
         };
       }
+
       if (unpaidZones.length === 0) {
         return {
           reply: 'No zone unpaid challan records are available yet.',
-          suggestedActions: [{ label: 'Open Reports', route: '/reports' }],
+          suggestedActions: [
+            { label: 'Open Reports', route: '/reports' },
+          ],
           quickFollowUps: ['Summarize traffic status'],
         };
       }
+
       const zoneLines = unpaidZones
         .slice(0, 5)
         .map(
@@ -433,25 +582,31 @@ class MockProvider {
             `• **${z.zone}**: ${z.unpaidCount} unpaid of ${z.totalChallans} challans (₹${Number(z.unpaidAmount || 0).toLocaleString('en-IN')})`
         )
         .join('\n');
+
       return {
         reply: `Traffic zones ranked by unpaid challans (top is **${unpaidZones[0].zone}**):\n${zoneLines}`,
         suggestedActions: [
           { label: 'View AI Insights', route: '/ai-insights' },
           { label: 'Open Challans', route: '/challans' },
         ],
-        quickFollowUps: ['Show high-risk vehicles', 'Summarize traffic status'],
+        quickFollowUps: [
+          'Show high-risk vehicles',
+          'Summarize traffic status',
+        ],
       };
     }
 
-    // 2.6 Top 5 traffic violations
     if (/top.*violation|common.*violation|most frequent/i.test(lower)) {
       if (topViolations.length === 0) {
         return {
           reply: 'No violations are currently recorded in the database.',
-          suggestedActions: [{ label: 'Record Violation', route: '/violations' }],
+          suggestedActions: [
+            { label: 'Record Violation', route: '/violations' },
+          ],
           quickFollowUps: ['What are the fine rates?'],
         };
       }
+
       const topLines = topViolations
         .slice(0, 5)
         .map(
@@ -459,25 +614,37 @@ class MockProvider {
             `${idx + 1}. **${v.type}** — ${v.count} case(s) (₹${Number(v.totalFine || 0).toLocaleString('en-IN')})`
         )
         .join('\n');
+
       return {
         reply: `Top ${Math.min(5, topViolations.length)} recorded traffic violation categories:\n${topLines}`,
         suggestedActions: [
           { label: 'View Violations', route: '/violations' },
-          ...(role === 'admin' ? [{ label: 'Open Reports', route: '/reports' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'Open Reports', route: '/reports' }]
+            : []),
         ],
-        quickFollowUps: ['Show unpaid challans', 'Which vehicles have repeated violations?'],
+        quickFollowUps: [
+          'Show unpaid challans',
+          'Which vehicles have repeated violations?',
+        ],
       };
     }
 
-    // 2.7 Repeated violations / multiple unpaid / high-risk vehicles
     if (/repeat|multiple.*violation|multiple.*unpaid|high.?risk.*vehicle/i.test(lower)) {
       if (repeatedVehicles.length === 0) {
         return {
-          reply: 'No vehicles currently have repeated (2+) violations on record.',
-          suggestedActions: [{ label: 'View Vehicles', route: '/vehicles' }],
-          quickFollowUps: ['Show all unpaid challans', 'Summarize traffic status'],
+          reply:
+            'No vehicles currently have repeated (2+) violations on record.',
+          suggestedActions: [
+            { label: 'View Vehicles', route: '/vehicles' },
+          ],
+          quickFollowUps: [
+            'Show all unpaid challans',
+            'Summarize traffic status',
+          ],
         };
       }
+
       const repLines = repeatedVehicles
         .slice(0, 5)
         .map(
@@ -485,6 +652,7 @@ class MockProvider {
             `• **${v.plate_no}** (${v.owner_name}, ${v.vehicle_type}) — ${v.violationCount} violations, ${v.unpaidCount} unpaid (₹${Number(v.unpaidAmount || 0).toLocaleString('en-IN')})`
         )
         .join('\n');
+
       return {
         reply: `Vehicles with repeated violations / elevated enforcement risk:\n${repLines}`,
         suggestedActions: [
@@ -492,22 +660,32 @@ class MockProvider {
             label: `Inspect ${repeatedVehicles[0].plate_no}`,
             route: `/vehicles/${repeatedVehicles[0].id}`,
           },
-          ...(role === 'admin' ? [{ label: 'Open AI Insights', route: '/ai-insights' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'Open AI Insights', route: '/ai-insights' }]
+            : []),
         ],
-        quickFollowUps: ['Show all unpaid challans', 'Summarize traffic status'],
+        quickFollowUps: [
+          'Show all unpaid challans',
+          'Summarize traffic status',
+        ],
       };
     }
 
-    // 3. Unpaid challans / pending dues
     if (/unpaid|pending|due|dues|overdue|owe|collect|settlement/i.test(lower)) {
       if (unpaidChallans.length === 0) {
         return {
           reply:
             'Great news — there are currently **0 unpaid challans** in the system. All issued citations have been settled!',
-          suggestedActions: [{ label: 'View Challans', route: '/challans' }],
-          quickFollowUps: ['Show revenue summary', 'Check anomalies'],
+          suggestedActions: [
+            { label: 'View Challans', route: '/challans' },
+          ],
+          quickFollowUps: [
+            'Show revenue summary',
+            'Check anomalies',
+          ],
         };
       }
+
       const listLines = unpaidChallans
         .slice(0, 5)
         .map(
@@ -515,47 +693,65 @@ class MockProvider {
             `• **${c.challan_no}** — ${c.plate_no} (${c.violation_type}) — **₹${Number(c.total_amount).toLocaleString('en-IN')}**`
         )
         .join('\n');
+
       return {
         reply: `There are currently **${kpis.unpaidChallans ?? unpaidChallans.length} unpaid challan(s)** totaling **₹${Number(kpis.pendingDues || 0).toLocaleString('en-IN')}**:\n${listLines}`,
         suggestedActions: [
           { label: 'Open Challans & Settle', route: '/challans' },
-          ...(role === 'admin' ? [{ label: 'View AI Insights', route: '/ai-insights' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'View AI Insights', route: '/ai-insights' }]
+            : []),
         ],
-        quickFollowUps: ['Show revenue summary', 'Check high risk vehicles'],
+        quickFollowUps: [
+          'Show revenue summary',
+          'Check high risk vehicles',
+        ],
       };
     }
 
-    // 4. Anomaly / Risk / Hotspots
     if (/anomal|risk|spike|flag|alert|hotspot|suspicious|insight/i.test(lower)) {
       const flagList = anomalies.flags || [];
+
       if (flagList.length === 0) {
         return {
           reply:
             'AI Anomaly Detection found **0 active priority alerts** across the current dataset. All vehicles and zones are within normal parameters.',
           suggestedActions: [
-            ...(role === 'admin' ? [{ label: 'Open AI Insights', route: '/ai-insights' }] : []),
+            ...(role === 'admin'
+              ? [{ label: 'Open AI Insights', route: '/ai-insights' }]
+              : []),
             { label: 'View Vehicles', route: '/vehicles' },
           ],
-          quickFollowUps: ['Summarize traffic status', 'Show unpaid challans'],
+          quickFollowUps: [
+            'Summarize traffic status',
+            'Show unpaid challans',
+          ],
         };
       }
+
       const flagLines = flagList
         .slice(0, 4)
         .map(
-          (f) => `• **[${String(f.severity).toUpperCase()}]** ${f.entity?.label}: ${f.explanation}`
+          (f) =>
+            `• **[${String(f.severity).toUpperCase()}]** ${f.entity?.label}: ${f.explanation}`
         )
         .join('\n');
+
       return {
         reply: `AI Risk & Anomaly Engine detected **${flagList.length} advisory signal(s)**:\n${flagLines}`,
         suggestedActions: [
-          ...(role === 'admin' ? [{ label: 'Open AI Insights', route: '/ai-insights' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'Open AI Insights', route: '/ai-insights' }]
+            : []),
           { label: 'Review Challans', route: '/challans' },
         ],
-        quickFollowUps: ['Check plate KA-01-AB-1234', 'Show unpaid challans'],
+        quickFollowUps: [
+          'Check plate KA-01-AB-1234',
+          'Show unpaid challans',
+        ],
       };
     }
 
-    // 5. Summary / Dashboard / Overview / Today / Recent violations
     if (
       /summary|overview|status|stat|revenue|today|recent|dashboard|report|how many|collection|situation/i.test(
         lower
@@ -565,11 +761,14 @@ class MockProvider {
         recentViolations.length > 0
           ? `\nLatest citation: **${recentViolations[0].plate_no}** (${recentViolations[0].violation_type}, ₹${Number(recentViolations[0].fine_amount).toLocaleString('en-IN')}).`
           : '';
+
       return {
         reply: `**Live Traffic AI Snapshot:**\n• Active Vehicles: **${kpis.totalVehicles ?? 0}** | Total Violations: **${kpis.totalViolations ?? 0}**\n• Today's Activity: **${kpis.todayViolations ?? 0} violation(s)** | Today's Collection: **₹${Number(kpis.todayCollection || 0).toLocaleString('en-IN')}**\n• Paid Challans: **${kpis.paidChallans ?? 0}** (Total Collected: **₹${Number(kpis.revenueCollected || 0).toLocaleString('en-IN')}**)\n• Unpaid Challans: **${kpis.unpaidChallans ?? 0}** (Pending Dues: **₹${Number(kpis.pendingDues || 0).toLocaleString('en-IN')}**)${recentLine}`,
         suggestedActions: [
           { label: 'View Dashboard', route: '/dashboard' },
-          ...(role === 'admin' ? [{ label: 'View Reports', route: '/reports' }] : []),
+          ...(role === 'admin'
+            ? [{ label: 'View Reports', route: '/reports' }]
+            : []),
         ],
         quickFollowUps: [
           'Show top 5 traffic violations',
@@ -579,13 +778,14 @@ class MockProvider {
       };
     }
 
-    // 6. Default helpful AI Copilot intro / capabilities
     return {
       reply: `I'm your **TMS AI Copilot**. I have live access to the traffic registry, challans, fines schedule, and AI risk signals.\nYou can ask me to:\n• Look up a vehicle plate (e.g. **"Check KA-01-AB-1234"**)\n• List unpaid challans & pending dues\n• Classify an incident or check statutory fine rates\n• Summarize anomalies, risks, and enforcement stats`,
       suggestedActions: [
         { label: 'Scan / Record Violation', route: '/violations' },
         { label: 'Manage Challans', route: '/challans' },
-        ...(role === 'admin' ? [{ label: 'AI Insights Hub', route: '/ai-insights' }] : []),
+        ...(role === 'admin'
+          ? [{ label: 'AI Insights Hub', route: '/ai-insights' }]
+          : []),
       ],
       quickFollowUps: [
         'Summarize traffic status',
@@ -615,6 +815,7 @@ class GeminiProvider {
     ].join('\n');
 
     let response;
+
     try {
       response = await withTimeout(
         this.client.models.generateContent({
@@ -644,16 +845,32 @@ class GeminiProvider {
         err,
         'AI service is temporarily unavailable. Please enter the plate manually.'
       );
-      logger.warn('AI plate read provider failure', { code: mapped.code });
+
+      logger.warn('AI plate read provider failure', {
+        code: mapped.code,
+        ...getSafeProviderErrorDetails(err),
+      });
+
       throw mapped;
     }
 
     const parsed = parseJsonStrict(response?.text);
-    const rawText = typeof parsed.rawText === 'string' ? parsed.rawText.trim() : null;
+    const rawText =
+      typeof parsed.rawText === 'string' ? parsed.rawText.trim() : null;
     const confidence = Number(parsed.confidence);
-    if (Number.isNaN(confidence) || confidence < 0 || confidence > 1) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an invalid confidence score.', 422);
+
+    if (
+      Number.isNaN(confidence) ||
+      confidence < 0 ||
+      confidence > 1
+    ) {
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an invalid confidence score.',
+        422
+      );
     }
+
     return { rawText, confidence };
   }
 
@@ -672,6 +889,7 @@ class GeminiProvider {
     ].join('\n');
 
     let response;
+
     try {
       response = await withTimeout(
         this.client.models.generateContent({
@@ -688,18 +906,41 @@ class GeminiProvider {
         err,
         'AI service is temporarily unavailable. Please select the violation manually.'
       );
-      logger.warn('AI violation suggestion provider failure', { code: mapped.code });
+
+      logger.warn('AI violation suggestion provider failure', {
+        code: mapped.code,
+        ...getSafeProviderErrorDetails(err),
+      });
+
       throw mapped;
     }
 
     const parsed = parseJsonStrict(response?.text);
+
     const violationType =
-      typeof parsed.violationType === 'string' ? parsed.violationType.trim() : null;
+      typeof parsed.violationType === 'string'
+        ? parsed.violationType.trim()
+        : null;
+
     const confidence = Number(parsed.confidence);
-    const reason = typeof parsed.reason === 'string' ? parsed.reason.trim().slice(0, 120) : '';
-    if (Number.isNaN(confidence) || confidence < 0 || confidence > 1) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an invalid confidence score.', 422);
+
+    const reason =
+      typeof parsed.reason === 'string'
+        ? parsed.reason.trim().slice(0, 120)
+        : '';
+
+    if (
+      Number.isNaN(confidence) ||
+      confidence < 0 ||
+      confidence > 1
+    ) {
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an invalid confidence score.',
+        422
+      );
     }
+
     return { violationType, confidence, reason };
   }
 
@@ -712,6 +953,7 @@ class GeminiProvider {
     ].join('\n');
 
     let response;
+
     try {
       response = await withTimeout(
         this.client.models.generateContent({
@@ -724,16 +966,35 @@ class GeminiProvider {
         })
       );
     } catch (err) {
-      const mapped = mapProviderError(err, 'AI summary is temporarily unavailable.');
-      logger.warn('AI summary provider failure', { code: mapped.code });
+      const mapped = mapProviderError(
+        err,
+        'AI summary is temporarily unavailable.'
+      );
+
+      logger.warn('AI summary provider failure', {
+        code: mapped.code,
+        ...getSafeProviderErrorDetails(err),
+      });
+
       throw mapped;
     }
 
     const parsed = parseJsonStrict(response?.text);
-    if (typeof parsed.summary !== 'string' || !parsed.summary.trim()) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an invalid summary.', 422);
+
+    if (
+      typeof parsed.summary !== 'string' ||
+      !parsed.summary.trim()
+    ) {
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an invalid summary.',
+        422
+      );
     }
-    return { summary: parsed.summary.trim().slice(0, 600) };
+
+    return {
+      summary: parsed.summary.trim().slice(0, 600),
+    };
   }
 
   async chat(message, history = [], liveContext = {}) {
@@ -763,6 +1024,7 @@ class GeminiProvider {
     ].join('\n');
 
     let response;
+
     try {
       response = await withTimeout(
         this.client.models.generateContent({
@@ -775,14 +1037,30 @@ class GeminiProvider {
         })
       );
     } catch (err) {
-      const mapped = mapProviderError(err, 'AI Assistant is temporarily unavailable.');
-      logger.warn('AI chat provider failure', { code: mapped.code });
+      const mapped = mapProviderError(
+        err,
+        'AI Assistant is temporarily unavailable.'
+      );
+
+      logger.warn('AI chat provider failure', {
+        code: mapped.code,
+        ...getSafeProviderErrorDetails(err),
+      });
+
       throw mapped;
     }
 
     const parsed = parseJsonStrict(response?.text);
-    if (typeof parsed.reply !== 'string' || !parsed.reply.trim()) {
-      throw new AiError('AI_BAD_RESPONSE', 'AI returned an invalid chat response.', 422);
+
+    if (
+      typeof parsed.reply !== 'string' ||
+      !parsed.reply.trim()
+    ) {
+      throw new AiError(
+        'AI_BAD_RESPONSE',
+        'AI returned an invalid chat response.',
+        422
+      );
     }
 
     const suggestedActions = Array.isArray(parsed.suggestedActions)
@@ -792,10 +1070,15 @@ class GeminiProvider {
               a &&
               typeof a.label === 'string' &&
               typeof a.route === 'string' &&
-              allowedRoutes.some((r) => a.route === r || a.route.startsWith(`${r}/`))
+              allowedRoutes.some(
+                (r) => a.route === r || a.route.startsWith(`${r}/`)
+              )
           )
           .slice(0, 3)
-          .map((a) => ({ label: a.label.trim().slice(0, 40), route: a.route.trim() }))
+          .map((a) => ({
+            label: a.label.trim().slice(0, 40),
+            route: a.route.trim(),
+          }))
       : [];
 
     const quickFollowUps = Array.isArray(parsed.quickFollowUps)
@@ -817,6 +1100,7 @@ function getProvider() {
   if (customProviderOverride) {
     return customProviderOverride;
   }
+
   if (!isAiConfigured()) {
     throw new AiError(
       'AI_DISABLED',
@@ -824,21 +1108,36 @@ function getProvider() {
       503
     );
   }
+
   const { provider, apiKey, model } = getConfig();
+
   if (provider === 'mock') {
     return new MockProvider();
   }
+
   if (provider === 'gemini' || !provider) {
     return new GeminiProvider(apiKey, model);
   }
-  throw new AiError('AI_DISABLED', `Unsupported AI provider configured: ${provider}.`, 503);
+
+  throw new AiError(
+    'AI_DISABLED',
+    `Unsupported AI provider configured: ${provider}.`,
+    503
+  );
 }
 
 async function readPlateFromImage(imageBuffer, mimeType) {
   if (customProviderOverride) {
     try {
-      const res = await customProviderOverride.readPlateFromImage(imageBuffer, mimeType);
-      return { ...res, source: res?.source || 'override' };
+      const res = await customProviderOverride.readPlateFromImage(
+        imageBuffer,
+        mimeType
+      );
+
+      return {
+        ...res,
+        source: res?.source || 'override',
+      };
     } catch (err) {
       throw mapProviderError(
         err,
@@ -856,10 +1155,18 @@ async function readPlateFromImage(imageBuffer, mimeType) {
   }
 
   const { provider } = getConfig();
+
   if (provider === 'mock') {
     try {
-      const res = await new MockProvider().readPlateFromImage(imageBuffer, mimeType);
-      return { ...res, source: 'mock' };
+      const res = await new MockProvider().readPlateFromImage(
+        imageBuffer,
+        mimeType
+      );
+
+      return {
+        ...res,
+        source: 'mock',
+      };
     } catch (err) {
       throw mapProviderError(
         err,
@@ -868,8 +1175,8 @@ async function readPlateFromImage(imageBuffer, mimeType) {
     }
   }
 
-  // Production / Local OCR pipeline: run Tesseract.js first, fallback to Gemini Vision if available
   const localRes = await recognizePlateLocal(imageBuffer);
+
   if (localRes.plate && localRes.confidence >= 0.7) {
     return {
       rawText: localRes.rawText,
@@ -883,12 +1190,17 @@ async function readPlateFromImage(imageBuffer, mimeType) {
       const geminiRes = await withTransientRetry(() =>
         getProvider().readPlateFromImage(imageBuffer, mimeType)
       );
-      return { ...geminiRes, source: 'gemini' };
+
+      return {
+        ...geminiRes,
+        source: 'gemini',
+      };
     } catch (err) {
       const mapped = mapProviderError(
         err,
         'AI service is temporarily unavailable. Please enter the plate manually.'
       );
+
       if (localRes.rawText) {
         return {
           rawText: localRes.rawText,
@@ -896,6 +1208,7 @@ async function readPlateFromImage(imageBuffer, mimeType) {
           source: 'local-ocr',
         };
       }
+
       throw mapped;
     }
   }
@@ -922,17 +1235,27 @@ async function suggestViolation(description, allowedTypes) {
 
 async function summarizeDashboard(aggregates) {
   try {
-    return await withTransientRetry(() => getProvider().summarizeDashboard(aggregates));
+    return await withTransientRetry(() =>
+      getProvider().summarizeDashboard(aggregates)
+    );
   } catch (err) {
-    throw mapProviderError(err, 'AI summary is temporarily unavailable.');
+    throw mapProviderError(
+      err,
+      'AI summary is temporarily unavailable.'
+    );
   }
 }
 
 async function chatWithAi(message, history, liveContext) {
   try {
-    return await withTransientRetry(() => getProvider().chat(message, history, liveContext));
+    return await withTransientRetry(() =>
+      getProvider().chat(message, history, liveContext)
+    );
   } catch (err) {
-    throw mapProviderError(err, 'AI Assistant is temporarily unavailable.');
+    throw mapProviderError(
+      err,
+      'AI Assistant is temporarily unavailable.'
+    );
   }
 }
 
